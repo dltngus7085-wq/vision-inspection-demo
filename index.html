@@ -98,7 +98,7 @@ fieldset{padding:0;border:0;margin:0}
 </style>
 </head>
 <body>
-<header><strong>비전 검사 작업대</strong><span>중간평가 데모 · 브라우저 저장</span></header>
+<header><strong>비전 검사 작업대</strong><span id="workspace-status"></span></header>
 <main>
 
   <div id="view"></div>
@@ -121,7 +121,7 @@ fieldset{padding:0;border:0;margin:0}
   <form id="delete-form">
     <h2 id="delete-title">제품 삭제</h2>
     <p id="delete-message"></p>
-    <p id="delete-consequence"><small>이 제품의 학습 데이터, 모델과 검사 결과도 함께 삭제됩니다.</small></p>
+    <p id="delete-consequence"><small>이 작업공간에서 제품과 검사 이력이 함께 삭제됩니다.</small></p>
     <div class="actions">
       <button class="btn" id="cancel-delete" type="button" autofocus>취소</button>
       <button class="btn danger-solid" type="submit">삭제 확인</button>
@@ -138,12 +138,42 @@ fieldset{padding:0;border:0;margin:0}
     </div>
   </form>
 </dialog>
+<dialog id="team-login" aria-labelledby="team-login-title">
+  <form id="team-login-form">
+    <h2 id="team-login-title">팀원 로그인</h2>
+    <label for="team-email">이메일</label><input id="team-email" type="email" autocomplete="username" required>
+    <label for="team-password">비밀번호</label><input id="team-password" type="password" autocomplete="current-password" required>
+    <div class="actions"><button class="btn primary">로그인</button><button class="btn" type="button" id="cancel-team-login">취소</button></div>
+  </form>
+</dialog>
+<dialog id="team-import" aria-labelledby="team-import-title">
+  <form id="team-import-form">
+    <h2 id="team-import-title">이 PC 데이터 가져오기</h2>
+    <p>이 브라우저에 저장한 제품과 검사 결과를 웹 주소로 공개합니다. 이미지 번호와 판정이 표시되며 원본 사진과 모델 파일은 이 PC에 보관됩니다.</p>
+    <p>공동 저장소에 이미 있는 제품 정보와 검사 이력은 그대로 사용합니다. 새 검사 이력만 추가합니다.</p>
+    <div class="actions"><button class="btn primary">가져오기</button><button class="btn" type="button" id="cancel-team-import">취소</button></div>
+  </form>
+</dialog>
+<dialog id="publish-dialog" aria-labelledby="publish-title">
+  <form id="publish-form">
+    <h2 id="publish-title">다른 기기에 공개</h2>
+    <p>이 작업공간의 제품명, 불량 유형, 모델 버전과 검사 결과를 웹 주소를 아는 누구나 볼 수 있게 공개합니다. 이미지는 번호로 표시합니다.</p>
+    <p>이 탭을 열어둔 동안 저장할 때마다 자동 반영됩니다. 현재 공개 목록은 이 작업공간 기준으로 업데이트됩니다.</p>
+    <label for="publish-token">GitHub 쓰기 토큰</label>
+    <input type="password" id="publish-token" autocomplete="off" placeholder="이 저장소의 Contents 쓰기 토큰">
+    <div class="actions">
+      <button class="btn primary" type="submit">연결하고 공개</button>
+      <button class="btn" type="button" id="cancel-publish">취소</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="task-dialog" aria-labelledby="task-title" aria-describedby="task-message">
 <div aria-live="polite"><h2 id="task-title"></h2><p id="task-message"></p><p id="task-count"></p></div>
 <progress id="task-bar" aria-label="작업 진행률"></progress>
 <p id="task-clock" aria-live="off"></p>
 <form method="dialog" id="task-actions"><button class="btn primary">확인</button></form>
 </dialog>
+<script src="team-config.js"></script>
 <script>
 "use strict";
 
@@ -309,6 +339,204 @@ function selectInput(id, options, value) {
   return select;
 }
 
+const repository = "dltngus7085-wq/vision-inspection-demo";
+const publicDataUrl = "https://raw.githubusercontent.com/" + repository + "/main/shared-results.json";
+const contentsUrl = "https://api.github.com/repos/" + repository + "/contents/shared-results.json";
+let sharedView = true;
+let publishToken = "";
+let publishedSha;
+let publishedData = "";
+
+function shareableProducts(items) {
+  return items.map(({id,name,types,model,requiresRetraining,runs}) => ({
+    id, name, types, model:model ? {version:model.version} : null, requiresRetraining,
+    runs:runs.map(run => ({
+      id:run.id, name:run.name, date:run.date, version:run.version, source:run.source, types:run.types,
+      records:run.records.map((record,index) => ({
+        name:"이미지 " + (index+1), initial:record.initial, status:record.status,
+        types:record.types, reason:record.reason,
+        final:record.final ? {status:record.final.status, types:record.final.types} : undefined
+      }))
+    }))
+  }));
+}
+
+function encodePublicData(content) {
+  const bytes = new TextEncoder().encode(content);
+  let binary = "";
+  for (let start=0; start<bytes.length; start+=32768) {
+    binary += String.fromCharCode(...bytes.subarray(start,start+32768));
+  }
+  return btoa(binary);
+}
+
+async function readPublishedProducts() {
+  const response = await fetch(publicDataUrl+"?view="+Date.now(), {cache:"no-store", signal:AbortSignal.timeout(6000)});
+  if (response.status === 404) return DEFAULT_PRODUCTS.map(({id,name,types}) => makeProduct(id,name,types));
+  if (!response.ok) throw new Error("공개 결과를 불러오지 못했습니다. 새로고침해 주세요.");
+  const data = await response.json();
+  if (data.version !== 1 || !Array.isArray(data.products)) throw new Error("공개 결과 파일의 형식을 확인해 주세요.");
+  return data.products;
+}
+
+async function publishProducts(token, {force = false} = {}) {
+  const data = JSON.stringify({version:1,products:shareableProducts(products)});
+  if (!force && token === publishToken && data === publishedData) return;
+  const headers = {Accept:"application/vnd.github+json",Authorization:"Bearer "+token,"Content-Type":"application/json"};
+  const options = {headers,cache:"no-store"};
+  const response = await fetch(contentsUrl+"?ref=main", {...options,signal:AbortSignal.timeout(12000)});
+  if (!response.ok && response.status !== 404) throw new Error("GitHub 응답 "+response.status+" · 토큰과 저장소 접근 권한을 확인하세요.");
+  const sha = response.ok ? (await response.json()).sha : null;
+  if (!force && publishedSha !== undefined && sha !== publishedSha) {
+    throw new Error("다른 곳에서 공개 데이터를 변경했습니다. 공개 화면과 현재 작업공간을 확인한 뒤 다시 연결하세요.");
+  }
+  const update = await fetch(contentsUrl, {...options,method:"PUT",signal:AbortSignal.timeout(20000),body:JSON.stringify({
+    message:"Update shared inspection results", branch:"main", sha:sha || undefined, content:encodePublicData(data)
+  })});
+  if (!update.ok) throw new Error("GitHub 응답 "+update.status+" · 저장소 Contents 쓰기 권한을 확인하세요.");
+  publishedSha = (await update.json()).content.sha;
+  publishedData = data;
+  publishToken = token;
+}
+
+const teamConfig = window.INSPECTION_TEAM_CONFIG || {};
+const teamConfigured = Boolean(teamConfig.url && teamConfig.publishableKey);
+let teamDb;
+let teamEditor = false;
+let teamMode = false;
+
+async function connectTeam() {
+  if (!teamConfigured) return;
+  const {createClient} = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm");
+  teamDb = createClient(teamConfig.url, teamConfig.publishableKey);
+  const {data, error} = await teamDb.auth.getSession();
+  if (error) throw error;
+  if (data.session) await checkTeamMembership(data.session.user.id);
+}
+
+async function checkTeamMembership(userId) {
+  const {data, error} = await teamDb.from("inspection_team_members").select("user_id")
+    .eq("user_id",userId).maybeSingle();
+  if (error) throw error;
+  teamEditor = Boolean(data);
+}
+
+async function readTeamProducts() {
+  const {data, error} = await teamDb.from("inspection_team_products").select("id,revision,data").order("id");
+  if (error) throw error;
+  return data.map(row => ({...row.data,id:row.id,revision:row.revision}));
+}
+
+async function storeTeamProduct(product, remove) {
+  if (!teamEditor) throw new Error("공동 편집 권한이 필요합니다.");
+  const table = teamDb.from("inspection_team_products");
+  const revision = product.revision || 0;
+  const payload = {id:product.id,revision:revision+1,data:shareableProducts([product])[0]};
+  let query;
+  if (remove) query = table.delete().eq("id",product.id).eq("revision",revision);
+  else if (revision) query = table.update(payload).eq("id",product.id).eq("revision",revision);
+  else query = table.insert(payload);
+  const {data, error} = await query.select("id").maybeSingle();
+  if (error?.code === "23505" || (!error && !data)) {
+    throw new Error("다른 팀원이 먼저 변경했습니다. 최신 내용을 확인하고 다시 시도하세요.");
+  }
+  if (error) throw error;
+  return {...payload.data,revision:payload.revision};
+}
+
+async function importTeamProducts() {
+  const local = shareableProducts(await readProducts());
+  const alreadyShared = new Map((await readTeamProducts()).map(product => [product.id,product]));
+  let changed = 0;
+  for (const product of local) {
+    const existing = alreadyShared.get(product.id);
+    if (existing) {
+      const knownRuns = new Set(existing.runs.map(run => run.id));
+      const additions = product.runs.filter(run => !knownRuns.has(run.id));
+      if (!additions.length) continue;
+      await storeTeamProduct({...existing,runs:[...additions,...existing.runs]},false);
+    } else {
+      await storeTeamProduct(product,false);
+    }
+    changed++;
+  }
+  products = await readTeamProducts();
+  return changed ? "제품 또는 검사 이력 " + changed + "개 제품을 반영했습니다." : "추가할 제품이나 검사 이력이 없습니다.";
+}
+
+function teamControls() {
+  const controls = container("actions",button("최신 내용 불러오기", () => perform(async () => {
+    products = await readTeamProducts();
+  },"다른 기기에서 저장한 변경을 반영했습니다.","공동 데이터 조회")));
+  if (!teamEditor) {
+    controls.append(button("팀원 로그인",() => byId("team-login").showModal(),true));
+    return controls;
+  }
+  controls.append(
+    button("이 PC 데이터 가져오기",() => byId("team-import").showModal()),
+    button("로그아웃",() => perform(async () => {
+      const {error} = await teamDb.auth.signOut();
+      if (error) throw error;
+      teamEditor = false;
+      sharedView = true;
+      currentId = null;
+      products = await readTeamProducts();
+    },"공개 조회 화면으로 전환했습니다.","로그아웃"))
+  );
+  return controls;
+}
+
+function renderTeamSettings(product) {
+  const section = panel("제품 정보 수정");
+  const name = element("input",undefined,{id:"team-product-name",maxlength:"60"});
+  name.value = product.name;
+  const types = element("textarea",product.types.join("\n"),{id:"team-product-types",rows:"4"});
+  section.append(element("label","제품명",{for:name.id}),name,
+    element("label","불량 유형",{for:types.id}),types,
+    container("actions",button("저장",() => perform(async () => {
+      const title = name.value.trim();
+      if (!title) throw new Error("제품명을 입력하세요.");
+      if (products.some(item => item.id !== product.id && item.name === title)) {
+        throw new Error("이미 등록된 제품명입니다.");
+      }
+      await saveProduct({...product,name:title,types:parseTypes(types.value)});
+    },"팀원과 공개 화면에서 최신 제품 정보를 볼 수 있습니다.","제품 정보 저장"),true)));
+  app.append(section);
+}
+
+async function switchWorkspace(showShared) {
+  if (busy) return;
+  busy = true;
+  try {
+    const items = showShared ? (teamDb ? await readTeamProducts() : await readPublishedProducts()) : await readProducts();
+    teamMode = Boolean(showShared && teamDb);
+    sharedView = showShared && (!teamMode || !teamEditor);
+    products = items;
+    currentId = null;
+    productQuery = "";
+    localStorage.setItem("inspection-view",showShared ? "shared" : "local");
+    render();
+  } catch (error) {
+    taskStatus("error","화면 전환 오류",error.message);
+  } finally {
+    busy = false;
+  }
+}
+
+function workspaceControls() {
+  const isLocal = !sharedView && !teamMode;
+  const primary = button(isLocal ? (teamDb ? "공동 작업공간" : "공개 화면 보기") : "이 PC 작업공간",
+    () => switchWorkspace(isLocal));
+  if (teamMode) return container("actions",primary,teamControls());
+  if (teamDb && isLocal) return primary;
+  if (sharedView) return primary;
+  const share = button(publishToken ? "공개 연동 중 · 설정" : "다른 기기에 공개", () => {
+    byId("publish-token").required = !publishToken;
+    byId("publish-dialog").showModal();
+  }, true);
+  return container("actions",primary,share);
+}
+
 function openDatabase() {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open("product-visual-inspection", 2);
@@ -342,6 +570,7 @@ function readProducts() {
 }
 
 function storeProduct(product, {remove = false} = {}) {
+  if (teamMode) return storeTeamProduct(product,remove);
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("products", "readwrite");
     const store = transaction.objectStore("products");
@@ -373,17 +602,30 @@ async function saveProduct(product) {
   else products[index] = snapshot;
 }
 
-async function perform(work, success, action) {
+async function perform(work, success, action, {publish = true} = {}) {
   if (busy) return;
   busy = true;
   app.inert = true;
   taskStatus("running",action + " 진행 중","작업을 처리하고 있습니다.");
   try {
     const detail = await work();
+    if (publish && !sharedView && !teamMode && publishToken) {
+      try {
+        byId("task-message").textContent = "공개 화면에 변경 사항을 반영하는 중입니다.";
+        await publishProducts(publishToken);
+      } catch (error) {
+        render();
+        taskStatus("error","공개 반영 오류",(detail || success) + "\n" + error.message);
+        return;
+      }
+    }
     render();
     taskStatus("done",action + " 완료",detail || success);
   } catch (error) {
-    if (error?.message.startsWith("다른 탭에서")) {
+    if (teamMode && error?.message.startsWith("다른 팀원이")) {
+      products = await readTeamProducts().catch(() => products);
+      render();
+    } else if (error?.message.startsWith("다른 탭에서")) {
       products = await readProducts();
       render();
     }
@@ -408,7 +650,7 @@ function parseTypes(value) {
 
 function enterProduct(product) {
   currentId = product.id;
-  currentTab = "학습";
+  currentTab = (sharedView || teamMode) ? "결과 분석" : "학습";
   selectedRun = null;
   selectedReview = null;
   historyQuery = "";
@@ -419,6 +661,7 @@ function enterProduct(product) {
 function render() {
   for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
   app.replaceChildren();
+  byId("workspace-status").textContent = sharedView ? "공개 결과 · 조회" : teamMode ? "공동 작업공간 · 편집" : "이 PC 작업공간";
   const product = products.find(item => item.id === currentId);
   if (product) renderProduct(product);
   else renderHome();
@@ -427,9 +670,9 @@ function render() {
 function renderHome() {
   const heading = container("",
     element("h1", "제품별 검사"),
-    element("p", "제품을 선택해 학습 데이터를 등록하고 검사하세요."));
+    element("p", sharedView ? "제품을 선택해 공개된 검사 결과를 확인하세요." : teamMode ? "팀원과 제품 정보와 검사 이력을 함께 관리합니다." : "제품을 선택해 학습 데이터를 등록하고 검사하세요."));
   app.append(container("page-head", heading,
-    button("제품 등록", () => byId("product-dialog").showModal(), true)));
+    sharedView ? workspaceControls() : container("actions",workspaceControls(),button("제품 등록", () => byId("product-dialog").showModal(), true))));
   const search = searchInput("product-search", "제품명 검색", "예: 제품 C", productQuery);
   const list = container("products");
   const empty = element("p");
@@ -441,6 +684,10 @@ function renderHome() {
     for (const product of matches) {
       const open = button(product.name, () => enterProduct(product));
       open.className = "product-open";
+      if (sharedView) {
+        list.append(container("product-row",open));
+        continue;
+      }
       const remove = button("삭제", () => {
         deleteTarget = product;
         byId("delete-message").textContent = "정말로 ‘" + product.name + "’ 제품을 삭제하시겠습니까?";
@@ -474,8 +721,12 @@ function renderProduct(product) {
     container("", element("h1", product.name), element("p", product.types.length ? product.types.join(" · ") : "불량 유형을 등록하세요.")),
     element("span", product.requiresRetraining ? "재학습 필요"
       : product.model ? "사용 중인 모델 v" + product.model.version : "학습 전", {class:"pill"})));
+  if (sharedView) {
+    renderAnalysis(product);
+    return;
+  }
   const nav = element("nav", undefined, {"aria-label":"제품 메뉴"});
-  for (const tab of TABS) {
+  for (const tab of (teamMode ? ["제품 정보","관리자 검토","결과 분석"] : TABS)) {
     const item = button(tab, () => setTab(tab));
     item.className = "";
     item.setAttribute("aria-selected", String(currentTab === tab));
@@ -484,7 +735,7 @@ function renderProduct(product) {
   }
   nav.setAttribute("role", "tablist");
   app.append(nav);
-  const renderTab = {"학습":renderTraining, "검사":renderInspection, "관리자 검토":renderReview, "결과 분석":renderAnalysis};
+  const renderTab = {"제품 정보":renderTeamSettings,"학습":renderTraining, "검사":renderInspection, "관리자 검토":renderReview, "결과 분석":renderAnalysis};
   renderTab[currentTab](product);
 }
 
@@ -865,6 +1116,10 @@ function renderHistoryPicker(product, host, run) {
 
 function renderRunTitle(product, section, run) {
   const title = element("h3", runName(run));
+  if (sharedView) {
+    section.append(title);
+    return;
+  }
   const edit = button("이름 변경", () => {
     editor.hidden = false;
     name.focus();
@@ -890,6 +1145,7 @@ function renderRunTitle(product, section, run) {
 }
 
 function imageThumbnail(record, className = "thumb") {
+  if (!record.file) return element("small","원본은 검사한 PC에 저장돼 있습니다.");
   const url = URL.createObjectURL(record.file);
   objectUrls.push(url);
   return element("img", undefined, {src:url, alt:record.name, class:className});
@@ -955,7 +1211,7 @@ function renderAnalysis(product) {
   const section = panel("검사 결과");
   app.append(section);
   const run = history(product);
-  if (!run) { section.append(element("p", "검사를 실행하면 제품별 결과와 리뷰 현황을 확인할 수 있습니다.")); return; }
+  if (!run) { section.append(element("p", sharedView ? "공개된 검사 결과가 없습니다." : "검사를 실행하면 제품별 결과와 리뷰 현황을 확인할 수 있습니다.")); return; }
   renderHistoryPicker(product, section, run);
   renderRunTitle(product, section, run);
   const size = run.records.length;
@@ -979,14 +1235,15 @@ function renderAnalysis(product) {
 }
 
 function renderRecordSearch(detail, records) {
-  const search = searchInput("record-search", "판정 결과 검색", "파일명, 불량 유형, 검토 사유로 검색");
+  const search = searchInput("record-search", "판정 결과 검색", (sharedView || teamMode) ? "이미지 번호, 불량 유형, 검토 사유로 검색" : "파일명, 불량 유형, 검토 사유로 검색");
   const statusFilter = selectInput("record-status", [
     {label:"전체", value:""}, NORMAL, DEFECT, REVIEW,
   ]);
   const count = element("p", undefined, {"aria-live":"polite"});
-  const results = records.map(record => [imageThumbnail(record),record.name,record.initial,resolvedStatus(record),
+  const results = records.map(record => [
+    ...((sharedView || teamMode) ? [] : [imageThumbnail(record)]),record.name,record.initial,resolvedStatus(record),
     resolvedTypes(record).join(", ") || "—",record.reason || "—"]);
-  const list = table(["원본","파일명","1차","현재 결과","불량 유형","검토 사유"],results);
+  const list = table([...((sharedView || teamMode) ? ["이미지 번호"] : ["원본","파일명"]),"1차","현재 결과","불량 유형","검토 사유"],results);
   const rows = [...list.querySelectorAll("tbody tr")];
   function filterRows() {
     let visible = 0;
@@ -1007,6 +1264,47 @@ function renderRecordSearch(detail, records) {
     container("", element("label", "판정 상태", {for:"record-status"}), statusFilter)), count, list);
   filterRows();
 }
+
+byId("cancel-team-login").onclick = () => byId("team-login").close();
+byId("team-login").onclose = () => { byId("team-password").value = ""; };
+byId("team-login-form").onsubmit = event => {
+  event.preventDefault();
+  const email = byId("team-email").value.trim();
+  const password = byId("team-password").value;
+  byId("team-login").close();
+  perform(async () => {
+    const {data,error} = await teamDb.auth.signInWithPassword({email,password});
+    if (error) throw error;
+    await checkTeamMembership(data.user.id);
+    if (!teamEditor) {
+      await teamDb.auth.signOut();
+      throw new Error("이 계정은 공동 편집자로 등록되지 않았습니다.");
+    }
+    products = await readTeamProducts();
+    teamMode = true;
+    sharedView = false;
+    currentId = null;
+    localStorage.setItem("inspection-view","shared");
+  },"공동 저장소에서 제품과 검사 이력을 수정할 수 있습니다.","팀 로그인");
+};
+byId("cancel-team-import").onclick = () => byId("team-import").close();
+byId("team-import-form").onsubmit = event => {
+  event.preventDefault();
+  byId("team-import").close();
+  perform(importTeamProducts,"팀 저장소에 반영했습니다.","가져오기");
+};
+
+byId("cancel-publish").onclick = () => byId("publish-dialog").close();
+byId("publish-dialog").onclose = () => { byId("publish-token").value = ""; };
+byId("publish-form").onsubmit = event => {
+  event.preventDefault();
+  const token = byId("publish-token").value.trim() || publishToken;
+  byId("publish-token").value = "";
+  byId("publish-dialog").close();
+  perform(async () => {
+    await publishProducts(token,{force:true});
+  },"다른 기기에서 같은 웹 주소를 새로 열거나 새로고침하면 공개 결과를 볼 수 있습니다.","공개",{publish:false});
+};
 
 byId("cancel-delete").onclick = () => byId("delete-dialog").close();
 byId("delete-form").onsubmit = event => {
@@ -1043,7 +1341,7 @@ byId("product-form").onsubmit = async event => {
       const product = makeProduct(crypto.randomUUID(), name, types);
       await saveProduct(product);
       currentId = product.id;
-      currentTab = "학습";
+      currentTab = teamMode ? "제품 정보" : "학습";
       selectedRun = null;
       selectedReview = null;
       historyQuery = "";
@@ -1059,11 +1357,23 @@ byId("product-form").onsubmit = async event => {
 (async () => {
   try {
     db = await openDatabase();
-    products = await readProducts();
+    const local = await readProducts();
+    const savedView = localStorage.getItem("inspection-view");
+    const hasWork = local.some(p => p.revision > 1 || p.data.length || p.runs.length || p.model);
+    products = local;
+    sharedView = false;
+    await connectTeam();
+    const showShared = savedView ? savedView === "shared" : teamConfigured || !hasWork;
+    if (showShared) {
+      const targetIsTeam = Boolean(teamDb);
+      products = targetIsTeam ? await readTeamProducts() : await readPublishedProducts();
+      teamMode = targetIsTeam;
+      sharedView = !teamMode || !teamEditor;
+    }
     render();
-
   } catch (error) {
-    taskStatus("error","저장소 오류","브라우저 저장소를 열 수 없습니다. " + error.message);
+    render();
+    taskStatus("error","화면 열기 오류",error.message);
   }
 })();
 </script>

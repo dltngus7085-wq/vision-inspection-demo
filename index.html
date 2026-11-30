@@ -491,28 +491,42 @@ function teamControls() {
   return controls;
 }
 
-function renderTeamSettings(product) {
-  const section = panel(sharedView ? "제품 정보" : "제품 정보 수정");
-  const name = element("input",undefined,{id:"team-product-name",maxlength:"60"});
+function productHeading(product) {
+  const title = element("h1",product.name);
+  const summary = element("p",product.types.length ? product.types.join(" · ") : "불량 유형을 등록하세요.");
+  if (!teamConfigured) return container("",title,summary);
+  const form = element("form",undefined,{hidden:""});
+  const name = element("input",undefined,{id:"team-product-name",type:"text",required:"",maxlength:"60"});
   name.value = product.name;
-  name.readOnly = sharedView;
-  const types = element("textarea",product.types.join("\n"),{id:"team-product-types",rows:"4"});
-  types.readOnly = sharedView;
-  section.append(element("label","제품명",{for:name.id}),name,
-    element("label","불량 유형",{for:types.id}),types,
-    container("actions",button("저장",sharedView ? null : () => perform(async () => {
-      const title = name.value.trim();
-      if (!title) throw new Error("제품명을 입력하세요.");
-      if (products.some(item => item.id !== product.id && item.name === title)) {
+  const edit = button("제품명 변경",sharedView ? null : () => {
+    form.hidden = false;
+    name.focus();
+    name.select();
+  });
+  const cancel = button("취소",() => {
+    form.hidden = true;
+    name.value = product.name;
+    edit.focus();
+  });
+  const save = element("button","저장",{type:"submit",class:"btn primary"});
+  form.append(element("label","제품명",{for:name.id}),name,container("actions",save,cancel));
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (sharedView) return;
+    perform(async () => {
+      const newName = name.value.trim();
+      if (!newName) throw new Error("제품명을 입력하세요.");
+      if (products.some(item => item.id !== product.id && item.name === newName)) {
         throw new Error("이미 등록된 제품명입니다.");
       }
-      await saveProduct({...product,name:title,types:parseTypes(types.value)});
-    },"팀원과 공개 화면에서 최신 제품 정보를 볼 수 있습니다.","제품 정보 저장"),true)));
-  app.append(section);
+      await saveProduct({...product,name:newName});
+    },"제품명을 저장했습니다.","제품명 저장");
+  };
+  return container("",container("actions",title,edit),summary,form);
 }
 
 async function switchWorkspace(showShared) {
-  if (busy) return;
+  if (busy || (!showShared && teamConfigured && !teamEditor)) return;
   busy = true;
   try {
     const items = showShared ? (teamDb ? await readTeamProducts() : await readPublishedProducts()) : await readProducts();
@@ -532,8 +546,9 @@ async function switchWorkspace(showShared) {
 
 function workspaceControls() {
   const isLocal = !sharedView && !teamMode;
+  const canSwitch = isLocal || !teamConfigured || teamEditor;
   const primary = button(isLocal ? (teamDb ? "공동 작업공간" : "공개 화면 보기") : "이 PC 작업공간",
-    () => switchWorkspace(isLocal));
+    canSwitch ? () => switchWorkspace(isLocal) : null);
   if (teamMode) return container("actions",primary,teamControls());
   if (teamDb && isLocal) return primary;
   if (sharedView) return primary;
@@ -577,7 +592,7 @@ function readProducts() {
 }
 
 function storeProduct(product, {remove = false} = {}) {
-  if (sharedView) throw new Error("공동 편집 권한이 필요합니다.");
+  if (sharedView || (teamConfigured && !teamEditor)) throw new Error("공동 편집 권한이 필요합니다.");
   if (teamMode) return storeTeamProduct(product,remove);
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("products", "readwrite");
@@ -658,7 +673,7 @@ function parseTypes(value) {
 
 function enterProduct(product) {
   currentId = product.id;
-  currentTab = (sharedView || teamMode) ? "결과 분석" : "학습";
+  currentTab = "학습";
   selectedRun = null;
   selectedReview = null;
   historyQuery = "";
@@ -722,11 +737,11 @@ function renderProduct(product) {
   const back = button("제품 목록", () => { currentId = null; render(); });
   back.classList.add("back");
   app.append(back, container("page-head",
-    container("", element("h1", product.name), element("p", product.types.length ? product.types.join(" · ") : "불량 유형을 등록하세요.")),
+    productHeading(product),
     element("span", product.requiresRetraining ? "재학습 필요"
       : product.model ? "사용 중인 모델 v" + product.model.version : "학습 전", {class:"pill"})));
   const nav = element("nav", undefined, {"aria-label":"제품 메뉴"});
-  for (const tab of ((teamMode || sharedView) ? ["제품 정보",...TABS] : TABS)) {
+  for (const tab of TABS) {
     const item = button(tab, () => setTab(tab));
     item.className = "";
     item.setAttribute("aria-selected", String(currentTab === tab));
@@ -735,7 +750,7 @@ function renderProduct(product) {
   }
   nav.setAttribute("role", "tablist");
   app.append(nav);
-  const renderTab = {"제품 정보":renderTeamSettings,"학습":renderTraining, "검사":renderInspection, "관리자 검토":renderReview, "결과 분석":renderAnalysis};
+  const renderTab = {"학습":renderTraining, "검사":renderInspection, "관리자 검토":renderReview, "결과 분석":renderAnalysis};
   renderTab[currentTab](product);
 }
 
@@ -881,11 +896,11 @@ function renderTraining(product) {
   const entries = product.data || [];
   const setup = panel("불량 유형 설정");
   const types = element("textarea", product.types.join("\n"), {id:"types", rows:"4"});
-  types.readOnly = readOnly;
+  types.readOnly = sharedView;
   setup.append(element("label", "제품에서 관리할 불량 유형", {for:"types"}), types,
-    element("p", readOnly ? "등록된 불량 유형입니다. 팀원은 제품 정보 탭에서 수정할 수 있습니다." :
+    element("p", sharedView ? "팀원 로그인 후 불량 유형을 수정할 수 있습니다." :
       "한 줄에 한 유형을 입력하세요. 변경한 유형은 다음 학습부터 적용됩니다."),
-    container("actions", button("유형 저장", readOnly ? null : () => perform(async () => {
+    container("actions", button("유형 저장", sharedView ? null : () => perform(async () => {
       await saveProduct({...product, types:parseTypes(types.value)});
     }, "제품의 불량 유형을 저장했습니다.","유형 저장"))));
 
@@ -1366,7 +1381,7 @@ byId("product-form").onsubmit = async event => {
       const product = makeProduct(crypto.randomUUID(), name, types);
       await saveProduct(product);
       currentId = product.id;
-      currentTab = teamMode ? "제품 정보" : "학습";
+      currentTab = "학습";
       selectedRun = null;
       selectedReview = null;
       historyQuery = "";
@@ -1385,15 +1400,21 @@ byId("product-form").onsubmit = async event => {
     const local = await readProducts();
     const savedView = localStorage.getItem("inspection-view");
     const hasWork = local.some(p => p.revision > 1 || p.data.length || p.runs.length || p.model);
-    products = local;
-    sharedView = false;
+    if (!teamConfigured) {
+      products = local;
+      sharedView = false;
+    }
     await connectTeam();
-    const showShared = savedView ? savedView === "shared" : teamConfigured || !hasWork;
+    const showShared = (teamConfigured && !teamEditor) ||
+      (savedView ? savedView === "shared" : teamConfigured || !hasWork);
     if (showShared) {
       const targetIsTeam = Boolean(teamDb);
       products = targetIsTeam ? await readTeamProducts() : await readPublishedProducts();
       teamMode = targetIsTeam;
       sharedView = !teamMode || !teamEditor;
+    } else {
+      products = local;
+      sharedView = false;
     }
     render();
   } catch (error) {

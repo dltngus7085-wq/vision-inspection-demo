@@ -212,7 +212,8 @@ function element(tag, text, options = {}) {
 
 function button(label, action, primary = false) {
   const item = element("button", label, {type:"button", class:primary ? "btn primary" : "btn"});
-  item.addEventListener("click", action);
+  if (action) item.addEventListener("click", action);
+  else item.disabled = true;
   return item;
 }
 
@@ -273,17 +274,21 @@ function supportedImage(file) {
     || /^image\/(png|jpeg|webp|bmp)$/i.test(file.type);
 }
 
-function imagePicker(id, {folderOnly = false} = {}) {
+function imagePicker(id, {folderOnly = false, disabled = false} = {}) {
   const files = element("input", undefined, {
     id:id + "-files", type:"file", accept:"image/png,image/jpeg,image/webp,image/bmp,.png,.jpg,.jpeg,.webp,.bmp", multiple:"",
   });
+  files.disabled = disabled;
   const fields = container("image-choices");
   if (!folderOnly) fields.append(container("", element("label", "이미지 파일 선택", {for:files.id}), files));
   const folder = "webkitdirectory" in files
     ? element("input", undefined, {id:id + "-folder", type:"file", webkitdirectory:"", multiple:""})
     : null;
   const status = element("p", undefined, {class:"image-selection", role:"status", hidden:""});
-  if (folder) fields.append(container("", element("label", "이미지 폴더 선택", {for:folder.id}), folder));
+  if (folder) {
+    folder.disabled = disabled;
+    fields.append(container("", element("label", "이미지 폴더 선택", {for:folder.id}), folder));
+  }
   else if (folderOnly) fields.append(element("p", "폴더 선택을 지원하는 브라우저에서 열어 주세요."));
 
   function selection() {
@@ -487,13 +492,15 @@ function teamControls() {
 }
 
 function renderTeamSettings(product) {
-  const section = panel("제품 정보 수정");
+  const section = panel(sharedView ? "제품 정보" : "제품 정보 수정");
   const name = element("input",undefined,{id:"team-product-name",maxlength:"60"});
   name.value = product.name;
+  name.readOnly = sharedView;
   const types = element("textarea",product.types.join("\n"),{id:"team-product-types",rows:"4"});
+  types.readOnly = sharedView;
   section.append(element("label","제품명",{for:name.id}),name,
     element("label","불량 유형",{for:types.id}),types,
-    container("actions",button("저장",() => perform(async () => {
+    container("actions",button("저장",sharedView ? null : () => perform(async () => {
       const title = name.value.trim();
       if (!title) throw new Error("제품명을 입력하세요.");
       if (products.some(item => item.id !== product.id && item.name === title)) {
@@ -570,6 +577,7 @@ function readProducts() {
 }
 
 function storeProduct(product, {remove = false} = {}) {
+  if (sharedView) throw new Error("공동 편집 권한이 필요합니다.");
   if (teamMode) return storeTeamProduct(product,remove);
   return new Promise((resolve, reject) => {
     const transaction = db.transaction("products", "readwrite");
@@ -661,7 +669,7 @@ function enterProduct(product) {
 function render() {
   for (const url of objectUrls.splice(0)) URL.revokeObjectURL(url);
   app.replaceChildren();
-  byId("workspace-status").textContent = sharedView ? "공개 결과 · 조회" : teamMode ? "공동 작업공간 · 편집" : "이 PC 작업공간";
+  byId("workspace-status").textContent = sharedView ? "공개 작업공간 · 조회" : teamMode ? "공동 작업공간 · 편집" : "이 PC 작업공간";
   const product = products.find(item => item.id === currentId);
   if (product) renderProduct(product);
   else renderHome();
@@ -670,9 +678,9 @@ function render() {
 function renderHome() {
   const heading = container("",
     element("h1", "제품별 검사"),
-    element("p", sharedView ? "제품을 선택해 공개된 검사 결과를 확인하세요." : teamMode ? "팀원과 제품 정보와 검사 이력을 함께 관리합니다." : "제품을 선택해 학습 데이터를 등록하고 검사하세요."));
+    element("p", sharedView ? "제품을 선택해 학습, 검사, 관리자 검토, 결과 분석 화면을 둘러보세요." : teamMode ? "팀원과 제품 정보와 검사 이력을 함께 관리합니다." : "제품을 선택해 학습 데이터를 등록하고 검사하세요."));
   app.append(container("page-head", heading,
-    sharedView ? workspaceControls() : container("actions",workspaceControls(),button("제품 등록", () => byId("product-dialog").showModal(), true))));
+    container("actions",workspaceControls(),button("제품 등록", sharedView ? null : () => byId("product-dialog").showModal(), true))));
   const search = searchInput("product-search", "제품명 검색", "예: 제품 C", productQuery);
   const list = container("products");
   const empty = element("p");
@@ -684,11 +692,7 @@ function renderHome() {
     for (const product of matches) {
       const open = button(product.name, () => enterProduct(product));
       open.className = "product-open";
-      if (sharedView) {
-        list.append(container("product-row",open));
-        continue;
-      }
-      const remove = button("삭제", () => {
+      const remove = button("삭제", sharedView ? null : () => {
         deleteTarget = product;
         byId("delete-message").textContent = "정말로 ‘" + product.name + "’ 제품을 삭제하시겠습니까?";
         byId("delete-dialog").showModal();
@@ -721,12 +725,8 @@ function renderProduct(product) {
     container("", element("h1", product.name), element("p", product.types.length ? product.types.join(" · ") : "불량 유형을 등록하세요.")),
     element("span", product.requiresRetraining ? "재학습 필요"
       : product.model ? "사용 중인 모델 v" + product.model.version : "학습 전", {class:"pill"})));
-  if (sharedView) {
-    renderAnalysis(product);
-    return;
-  }
   const nav = element("nav", undefined, {"aria-label":"제품 메뉴"});
-  for (const tab of (teamMode ? ["제품 정보","관리자 검토","결과 분석"] : TABS)) {
+  for (const tab of ((teamMode || sharedView) ? ["제품 정보",...TABS] : TABS)) {
     const item = button(tab, () => setTab(tab));
     item.className = "";
     item.setAttribute("aria-selected", String(currentTab === tab));
@@ -820,11 +820,11 @@ function rollbackTraining(product, remaining) {
     requiresRetraining:false,lastModelVersion:lastModelVersion(product)});
 }
 
-function renderTrainingHistory(product) {
+function renderTrainingHistory(product, readOnly) {
   const section = panel("학습 이력");
   const history = product.trainingHistory || [];
   if (!history.length) {
-    section.append(element("p","학습이 완료되면 버전과 사용한 이미지 수가 표시됩니다."));
+    section.append(element("p",readOnly ? "학습 이력은 학습을 실행한 PC에서 확인할 수 있습니다." : "학습이 완료되면 버전과 사용한 이미지 수가 표시됩니다."));
     return section;
   }
   const rows = history.map(({model,entries},i) => {
@@ -877,40 +877,52 @@ async function buildModel(product) {
 }
 
 function renderTraining(product) {
+  const readOnly = sharedView || teamMode;
+  const entries = product.data || [];
   const setup = panel("불량 유형 설정");
   const types = element("textarea", product.types.join("\n"), {id:"types", rows:"4"});
+  types.readOnly = readOnly;
   setup.append(element("label", "제품에서 관리할 불량 유형", {for:"types"}), types,
-    element("p", "한 줄에 한 유형을 입력하세요. 변경한 유형은 다음 학습부터 적용됩니다."),
-    container("actions", button("유형 저장", () => perform(async () => {
+    element("p", readOnly ? "등록된 불량 유형입니다. 팀원은 제품 정보 탭에서 수정할 수 있습니다." :
+      "한 줄에 한 유형을 입력하세요. 변경한 유형은 다음 학습부터 적용됩니다."),
+    container("actions", button("유형 저장", readOnly ? null : () => perform(async () => {
       await saveProduct({...product, types:parseTypes(types.value)});
     }, "제품의 불량 유형을 저장했습니다.","유형 저장"))));
 
   const data = panel("학습 이미지 등록");
   const label = selectInput("training-label", [NORMAL, ...product.types]);
-  const picker = imagePicker("training", {folderOnly:true});
-  data.append(element("p", "정답 유형을 고르고 해당 폴더를 추가하세요. 폴더 안의 이미지는 선택한 유형으로 등록됩니다."),
+  label.disabled = readOnly;
+  const picker = imagePicker("training", {folderOnly:true, disabled:readOnly});
+  data.append(element("p", readOnly ? "학습 이미지는 학습할 PC의 작업공간에서 등록합니다." :
+    "정답 유형을 고르고 해당 폴더를 추가하세요. 폴더 안의 이미지는 선택한 유형으로 등록됩니다."),
     element("label", "정답 유형", {for:"training-label"}), label, picker.fields, picker.status,
-    container("actions", button("학습 데이터에 추가", () => perform(async () => {
+    container("actions", button("학습 데이터에 추가", readOnly ? null : () => perform(async () => {
       const entries = await labeledFolder(picker.images(), label.value);
       const added = await addTrainingFolder(product, entries);
       return label.value + " · " + added + "장을 학습 대기에 추가했습니다.";
     }, "선택한 제품의 학습 데이터에 추가했습니다.","학습 폴더 등록"))));
-  const distribution = [NORMAL, ...product.types].map(type => [type, product.data.filter(item => item.label === type).length + "장"]);
+  const distribution = [NORMAL, ...product.types].map(type => [
+    type, readOnly ? "—" : entries.filter(item => item.label === type).length + "장"
+  ]);
   data.append(table(["정답 유형","학습 대기 이미지"], distribution));
 
   const train = panel("모델 학습");
-  const modelStatus = product.requiresRetraining
-    ? "학습에 사용한 이미지가 삭제되었습니다. 남은 데이터로 다시 학습하면 검사를 시작할 수 있습니다."
-    : usableModel(product)
-      ? "현재 검사에 적용 중인 버전 v" + product.model.version + " · " + product.model.types.join(", ")
-        + (product.model.trainingCount ? " · 학습 이미지 " + product.model.trainingCount + "장" : "")
-      : "정상과 등록한 모든 불량 유형에 이미지가 있어야 학습할 수 있습니다.";
+  let modelStatus = "정상과 등록한 모든 불량 유형에 이미지가 있어야 학습할 수 있습니다.";
+  if (product.requiresRetraining) {
+    modelStatus = "학습에 사용한 이미지가 삭제되었습니다. 남은 데이터로 다시 학습하면 검사를 시작할 수 있습니다.";
+  } else if (readOnly) {
+    modelStatus = product.model ? "공유된 모델 버전 v" + product.model.version : "공유된 모델 버전이 없습니다.";
+  } else if (usableModel(product)) {
+    modelStatus = "현재 검사에 적용 중인 버전 v" + product.model.version + " · " + product.model.types.join(", ")
+      + (product.model.trainingCount ? " · 학습 이미지 " + product.model.trainingCount + "장" : "");
+  }
   train.append(element("p", modelStatus));
-  const submit = button(product.model ? "추가 학습 실행" : "학습 실행", () =>
+  const submit = button(product.model ? "추가 학습 실행" : "학습 실행", readOnly ? null : () =>
     perform(() => commitTraining(product),"학습을 완료하고 이력에 저장했습니다.","학습"),true);
-  submit.disabled = !product.data.length;
-  train.append(element("p","학습 대기 "+product.data.length+"장"),submit);
-  app.append(container("columns", setup, data), renderTrainingFolders(product), train, renderTrainingHistory(product));
+  submit.disabled = readOnly || !entries.length;
+  if (!readOnly) train.append(element("p","학습 대기 "+entries.length+"장"));
+  train.append(submit);
+  app.append(container("columns", setup, data), renderTrainingFolders(product, readOnly), train, renderTrainingHistory(product, readOnly));
 }
 
 function confirmTrainingChange(title, message, work, success) {
@@ -949,8 +961,12 @@ function trainingFolders(product) {
   return [...folders.values()];
 }
 
-function renderTrainingFolders(product) {
+function renderTrainingFolders(product, readOnly) {
   const section = panel("학습 대기 폴더");
+  if (readOnly) {
+    section.append(element("p", "등록한 폴더는 학습할 PC의 작업공간에서 확인할 수 있습니다."));
+    return section;
+  }
   const folders = trainingFolders(product);
   if (!folders.length) {
     section.append(element("p", "등록한 학습 폴더가 여기에 표시됩니다."));
@@ -1053,16 +1069,19 @@ async function saveInspection(product, files, source, name) {
 
 function renderInspection(product) {
   const section = panel("검사 이미지 업로드");
-  const ready = usableModel(product) && !product.requiresRetraining;
-  section.append(element("p", ready ? product.name + " · 학습 버전 v" + product.model.version :
-    "이 제품의 학습 탭에서 학습 실행을 누른 뒤 검사하세요."));
-  const picker = imagePicker("inspection", {folderOnly:true});
+  const readOnly = sharedView || teamMode;
+  const ready = !readOnly && usableModel(product) && !product.requiresRetraining;
+  section.append(element("p", readOnly ? "검사는 모델이 학습된 PC의 작업공간에서 실행합니다." :
+    ready ? product.name + " · 학습 버전 v" + product.model.version :
+      "이 제품의 학습 탭에서 학습 실행을 누른 뒤 검사하세요."));
+  const picker = imagePicker("inspection", {folderOnly:true, disabled:readOnly});
   const name = element("input", undefined, {
     type:"text", id:"inspection-name", maxlength:"80", placeholder:"예: 제품 C · 1차 평가",
   });
+  name.disabled = readOnly;
   section.append(element("label", "검사 결과 이름 (선택)", {for:"inspection-name"}), name, picker.fields, picker.status);
   const actions = container("actions");
-  const run = button("검사 실행", () => perform(() =>
+  const run = button("검사 실행", readOnly ? null : () => perform(() =>
     runInspection(product, picker.images(), "업로드", name.value), "검사 결과를 저장했습니다.","검사"), true);
   run.disabled = !ready;
   actions.append(run);
@@ -1117,7 +1136,7 @@ function renderHistoryPicker(product, host, run) {
 function renderRunTitle(product, section, run) {
   const title = element("h3", runName(run));
   if (sharedView) {
-    section.append(title);
+    section.append(container("row history-title", title, button("이름 변경", null)));
     return;
   }
   const edit = button("이름 변경", () => {
@@ -1171,11 +1190,13 @@ function renderReview(product) {
   const detail = panel(record.name);
   detail.append(element("p", "1차 " + record.initial + " · " + record.reason), imageThumbnail(record, "review-image"));
   const decision = selectInput("review-decision", ["선택",NORMAL,DEFECT], record.final?.status);
+  decision.disabled = sharedView;
   const fieldset = element("fieldset", undefined, {class:"checks"});
   fieldset.append(element("legend", "최종 불량 유형"));
   const choices = run.types.map(type => {
     const check = element("input", undefined, {type:"checkbox", value:type});
     check.checked = record.final?.types.includes(type) || false;
+    check.disabled = sharedView;
     const caption = element("label");
     caption.append(check, document.createTextNode(type));
     fieldset.append(caption);
@@ -1184,7 +1205,7 @@ function renderReview(product) {
   fieldset.hidden = decision.value !== DEFECT;
   decision.onchange = () => { fieldset.hidden = decision.value !== DEFECT; };
   detail.append(element("label", "최종 판정", {for:"review-decision"}), decision, fieldset,
-    container("actions", button("최종 판정 저장", () => perform(async () => {
+    container("actions", button("최종 판정 저장", sharedView ? null : () => perform(async () => {
       if (![NORMAL,DEFECT].includes(decision.value)) throw new Error("최종 판정을 선택하세요.");
       const types = decision.value === DEFECT ? choices.filter(check => check.checked).map(check => check.value) : [];
       if (decision.value === DEFECT && !types.length) throw new Error("해당 불량 유형을 선택하세요.");
@@ -1209,9 +1230,16 @@ function renderBars(host, entries, scale) {
 
 function renderAnalysis(product) {
   const section = panel("검사 결과");
+  const types = panel("불량 유형별 발생 건수");
+  const reviews = panel("관리자 검토 결과");
+  const detail = panel("이미지별 판정");
   app.append(section);
   const run = history(product);
-  if (!run) { section.append(element("p", sharedView ? "공개된 검사 결과가 없습니다." : "검사를 실행하면 제품별 결과와 리뷰 현황을 확인할 수 있습니다.")); return; }
+  if (!run) {
+    section.append(element("p", sharedView ? "공개된 검사 결과가 없습니다." : "검사를 실행하면 제품별 결과와 리뷰 현황을 확인할 수 있습니다."));
+    app.append(container("columns",types,reviews),detail);
+    return;
+  }
   renderHistoryPicker(product, section, run);
   renderRunTitle(product, section, run);
   const size = run.records.length;
@@ -1219,17 +1247,14 @@ function renderAnalysis(product) {
   const counts = statuses.map(status => run.records.filter(record => resolvedStatus(record) === status).length);
   section.append(container("metrics", ...["전체 검사",...statuses].map((label,index) =>
     container("metric", element("span", label), element("strong", index ? counts[index - 1] : size)))));
-  const types = panel("불량 유형별 발생 건수");
   renderBars(types, run.types.map(type => [type,run.records.filter(record => resolvedStatus(record) === DEFECT && resolvedTypes(record).includes(type)).length]), counts[1]);
   types.append(element("small", "한 이미지에 여러 유형을 확정하면 유형별로 집계합니다."));
-  const reviews = panel("관리자 검토 결과");
   const countReview = run.records.filter(record => record.status === REVIEW).length;
   reviews.append(element("p", "검토 요청 " + countReview + "장 · 전체의 " + (100 * countReview / size).toFixed(1) + "%"));
   reviews.append(table(["검토 사유","요청","대기","정상 확정","불량 확정"], REVIEW_REASONS.map(reason => {
     const matches = run.records.filter(record => record.reason === reason);
     return [reason,matches.length,...[REVIEW,NORMAL,DEFECT].map(status => matches.filter(record => resolvedStatus(record) === status).length)];
   })));
-  const detail = panel("이미지별 판정");
   renderRecordSearch(detail, run.records);
   app.append(container("columns",types,reviews),detail);
 }

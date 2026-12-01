@@ -150,6 +150,34 @@ const cloud = (() => {
     return clean;
   }
 
+  function updateProductTypes(product, types, renames = []) {
+    const changes = new Map(renames);
+    for (const [previous, current] of changes) {
+      if (!product.types.includes(previous) || !types.includes(current)) {
+        throw new Error("기존 유형과 새 유형을 확인하세요.");
+      }
+    }
+    const aliases = new Map(Object.entries(product.typeAliases ?? {}));
+    for (const [previous, current] of aliases) {
+      aliases.set(previous, changes.get(current) ?? current);
+    }
+    for (const [previous, current] of changes) aliases.set(previous, current);
+    const typeAliases = Object.fromEntries([...aliases].filter(([previous, current]) =>
+      previous !== current && types.includes(current)));
+    if (!changes.size) return {...product, types, typeAliases};
+
+    const previousLabel = defectLabelFor(product);
+    function renameEntry(entry) {
+      const label = changes.get(previousLabel(entry.label));
+      return label === undefined ? entry : {...entry, label};
+    }
+    const data = product.data.map(renameEntry);
+    const trainingHistory = product.trainingHistory.map(row => ({
+      ...row, entries:(row.entries || []).map(renameEntry)
+    }));
+    return {...product, types, typeAliases, data, trainingHistory};
+  }
+
   async function api(path,{method="GET",data,body}={}) {
     const c=await db();
     const url=new URL(path,"https://inspection.invalid");
@@ -189,7 +217,11 @@ const cloud = (() => {
       return map(row);
     }
     const p=await get(c,pid,revision);
-    if (!segment && method==="PATCH") return save(c,{...p,...cleanFields(data)});
+    if (!segment && method==="PATCH") {
+      const fields = cleanFields(data);
+      const updated = fields.types ? updateProductTypes(p, fields.types, data.typeRenames) : p;
+      return save(c,{...updated,...fields});
+    }
     if (!segment && method==="DELETE") {
       const removed=await checked(table(c).delete().eq("id",pid).eq("revision",revision).select("id").maybeSingle());
       if(!removed) throw conflict();

@@ -95,6 +95,8 @@ fieldset{padding:0;border:0;margin:0}
 #task-message {white-space:pre-line;overflow-wrap:anywhere}
 #task-dialog progress {width:100%;height:18px;accent-color:#126078}
 #task-count {font-weight:700}
+.defect-type-list{display:grid;gap:8px}
+.defect-type-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 </style>
 <link rel="stylesheet" href="dashboard.css?v=4">
 </head>
@@ -154,7 +156,7 @@ fieldset{padding:0;border:0;margin:0}
   <div id="record-dialog-body"></div>
 </dialog>
 <script src="team-config.js"></script>
-<script src="cloud.js"></script>
+<script src="cloud.js?v=5"></script>
 <script>
 "use strict";
 
@@ -433,7 +435,7 @@ function render() {
     empty.append(element("p","등록된 제품이 없습니다. 제품 관리에서 제품을 등록하면 이 화면에 표시됩니다."),button("제품 관리",()=>openPage("제품 관리")));
     app.append(empty);
   }
-  if(!editor || !connected) app.querySelectorAll("#types,#training-label,#training-folder,#review-decision,.checks input,#team-product-name,#run-name").forEach(el=>el.disabled=true);
+  if(!editor || !connected) app.querySelectorAll("#types input,#training-label,#training-folder,#review-decision,.checks input,#team-product-name,#run-name").forEach(el=>el.disabled=true);
 
 }
 
@@ -556,15 +558,54 @@ function renderTrainingHistory(product) {
   return section;
 }
 
+function renderTypeSettings(product) {
+  const setup = panel("불량 유형 설정");
+  const list = container("defect-type-list");
+  list.id = "types";
+  const rows = new Map();
+
+  function addType(name = "") {
+    const input = element("input", undefined, {
+      type:"text", maxlength:"100", "aria-label":"불량 유형명", placeholder:"새 불량 유형명"
+    });
+    input.value = name;
+    const remove = permittedButton("삭제", () => {
+      rows.delete(input);
+      row.remove();
+      formDirty = true;
+    });
+    const row = container("defect-type-row", input, remove);
+    rows.set(input, name);
+    list.append(row);
+    return input;
+  }
+
+  for (const name of product.types) addType(name);
+  const add = permittedButton("유형 추가", () => {
+    formDirty = true;
+    addType().focus();
+  });
+  const save = permittedButton("유형 저장", () => perform(async () => {
+    const types = [], typeRenames = [];
+    for (const [input, previous] of rows) {
+      const name = input.value.trim();
+      if (!name && previous) throw new Error("유형명을 입력하거나 삭제 버튼을 사용하세요.");
+      if (!name) continue;
+      if ([NORMAL, DEFECT, REVIEW].includes(name)) throw new Error("구체적인 불량 유형명을 입력하세요.");
+      if (types.includes(name)) throw new Error("중복된 불량 유형명입니다.");
+      types.push(name);
+      if (previous && previous !== name) typeRenames.push([previous,name]);
+    }
+    await saveProduct(product,{types,typeRenames});
+  }, "제품의 불량 유형을 저장했습니다.","유형 저장"), true);
+  setup.append(element("p", "기존 유형명을 바꿔 저장하면 대시보드와 검사 이력에 반영됩니다."),
+    list, container("actions", add, save));
+  return setup;
+}
+
 function renderTraining(product) {
   const entries = product.data || [];
-  const setup = panel("불량 유형 설정");
-  const types = element("textarea", product.types.join("\n"), {id:"types", rows:"4"});
-  setup.append(element("label", "제품에서 관리할 불량 유형", {for:"types"}), types,
-    element("p", "한 줄에 한 유형을 입력하세요. 변경한 유형은 다음 학습부터 적용됩니다."),
-    container("actions", permittedButton("유형 저장", () => perform(async () => {
-      await saveProduct(product,{types:parseTypes(types.value)});
-    }, "제품의 불량 유형을 저장했습니다.","유형 저장"))));
+  const setup = renderTypeSettings(product);
 
   const data = panel("학습 이미지 등록");
   const label = selectInput("training-label", [NORMAL, ...product.types]);
@@ -792,8 +833,10 @@ function recordImage(record, thumbnail = false) {
 
 const legacyDefectAliases = new Map([
   ["die_broken", "die 파손"],
+  ["다이 파손", "die 파손"],
   ["die_ink", "잉크 오염"],
-  ["no_die", "die 없음"]
+  ["no_die", "die 없음"],
+  ["다이 없음", "die 없음"]
 ]);
 
 function defectLabelFor(product) {
@@ -805,6 +848,9 @@ function defectLabelFor(product) {
     const key = normalize(label);
     configured.set(key, label);
     aliases.set(aliasKey(key), label);
+  }
+  for (const [previous, current] of Object.entries(product?.typeAliases ?? {})) {
+    if (product.types.includes(current)) aliases.set(aliasKey(normalize(previous)), current);
   }
   // Match the selected product's labels while preserving older, unmatched types.
   return type => {

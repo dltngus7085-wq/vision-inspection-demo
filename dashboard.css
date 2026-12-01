@@ -12,3 +12,18 @@ main{margin:0 0 0 204px;max-width:none;padding:32px clamp(16px,2.5vw,48px)}h1{fo
 .ring{width:116px;height:116px;border-radius:50%;display:grid;place-items:center;flex:none;background:#eef2f7}.ring b{width:78px;height:78px;background:white;border-radius:100%;display:grid;place-items:center;font-size:23px}.dist{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:16px}.legend{list-style:none;padding:0;margin:0;flex:1;min-width:120px}.legend li{border-bottom:1px solid var(--line);padding:4px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.blank{padding:26px 0;color:var(--muted)}.trend{width:100%;height:132px}.axis{display:flex;justify-content:space-between}.key{font-size:12px;margin-right:12px}
 @media(max-width:1050px){.rail{width:166px}main{margin-left:166px}.kpis{gap:6px}.kpi{padding:10px}.dash-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:800px){.rail{position:static;width:auto;padding:12px 16px;display:block}.brand{padding:0;border:none}.brand strong{font-size:18px}.brand span{display:inline;margin-left:8px}.rail nav{display:flex;margin:8px 0;gap:2px}.rail nav button{padding:6px}.system{display:flex;align-items:center;gap:12px;padding:6px 0}.system button{margin-left:auto}main{margin:0;padding:18px 12px}.kpis{grid-template-columns:repeat(3,1fr)}.dash-grid{grid-template-columns:1fr}}
+
+.trend-stack{display:grid;gap:16px;min-width:0}
+.trend-stack+section{align-self:start}
+.trend-legend{display:flex;flex-wrap:wrap;row-gap:4px;margin:8px 0 5px}
+.trend-stack .trend{display:block;width:100%;height:auto}
+.trend-label{fill:var(--muted);font-size:11px}
+.trend-guide{stroke:var(--line)}
+.review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(144px,100%),1fr));gap:10px;margin-top:16px}
+.sample .review-image,.sample .placeholder{display:grid;place-items:center;margin:5px 0}
+.review-grid .sample .review-image,.review-grid .sample .placeholder{height:112px}
+.sample:hover{border-color:var(--accent)}
+#record-dialog{width:min(90vw,880px);max-width:none}
+#record-dialog h2{min-width:0;overflow-wrap:anywhere}
+#record-dialog-body .review-image{max-height:60vh}
+#record-dialog-body .placeholder{display:grid;min-height:100px;place-items:center;background:#eef3f6;border-radius:8px;margin-top:10px}

@@ -96,7 +96,7 @@ fieldset{padding:0;border:0;margin:0}
 #task-dialog progress {width:100%;height:18px;accent-color:#126078}
 #task-count {font-weight:700}
 </style>
-<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="dashboard.css?v=4">
 </head>
 <body>
 <aside class="rail"><div class="brand"><strong>AI VISION</strong><span>외관 품질검사 시스템</span></div><nav id="rail-nav" aria-label="전체 메뉴"></nav><div class="system"><small id="workspace-status"></small><button class="btn" id="login-toggle">편집자 로그인</button></div></aside>
@@ -472,12 +472,6 @@ function renderHome() {
   fillProducts();
 }
 
-function setTab(tab) {
-  currentTab = tab;
-
-  render();
-}
-
 function renderProduct(product) {
   const model = product.model;
   const back = button("제품 목록", () => openPage("제품 관리"));
@@ -486,16 +480,6 @@ function renderProduct(product) {
     element("span", product.requiresRetraining ? "재학습 필요"
       : model ? (usableModel(product) ? "모델 v" : "이전 모델 v") + model.version
         : "학습 전", {class:"pill"})));
-  const nav = element("nav", undefined, {"aria-label":"제품 메뉴"});
-  for (const tab of TABS) {
-    const item = button(tab, () => setTab(tab));
-    item.className = "";
-    item.setAttribute("aria-selected", String(currentTab === tab));
-    item.setAttribute("role", "tab");
-    nav.append(item);
-  }
-  nav.setAttribute("role", "tablist");
-  app.append(nav);
   const renderTab = {
     "학습":() => renderTraining(product),
     "검사":() => renderInspection(product),
@@ -806,16 +790,34 @@ function recordImage(record, thumbnail = false) {
   return image;
 }
 
-const defectLabels = new Map([
+const legacyDefectAliases = new Map([
   ["die_broken", "die 파손"],
   ["die_ink", "잉크 오염"],
   ["no_die", "die 없음"]
 ]);
 
-function defectLabel(type) { return defectLabels.get(type) || type; }
+function defectLabelFor(product) {
+  const normalize = type => type.normalize("NFC").trim().toLowerCase();
+  const aliasKey = key => legacyDefectAliases.get(key) ?? key;
+  const configured = new Map();
+  const aliases = new Map();
+  for (const label of product?.types || []) {
+    const key = normalize(label);
+    configured.set(key, label);
+    aliases.set(aliasKey(key), label);
+  }
+  // Match the selected product's labels while preserving older, unmatched types.
+  return type => {
+    const key = normalize(type);
+    return configured.get(key) ?? aliases.get(aliasKey(key)) ?? type;
+  };
+}
+
 function resolvedStatus(record) { return record.final?.status || record.status; }
 function resolvedTypes(record) { return record.final?.types || record.types || []; }
-function displayedTypes(record) { return [...new Set(resolvedTypes(record).map(defectLabel))]; }
+function displayedTypes(record, labelFor) {
+  return [...new Set(resolvedTypes(record).map(labelFor))];
+}
 
 function renderReview(product) {
   const section = panel("관리자 검토");
@@ -841,7 +843,7 @@ function openRecord(product, run, index, allowReview = false) {
   const dialog = byId("record-dialog");
   const body = byId("record-dialog-body");
   byId("record-dialog-title").textContent = record.name;
-  const types = displayedTypes(record);
+  const types = displayedTypes(record, defectLabelFor(product));
   const summary = ["1차 " + record.initial, "현재 " + resolvedStatus(record), ...types, record.reason];
   body.replaceChildren(recordImage(record), element("p", summary.filter(Boolean).join(" · ")));
   if (allowReview && editor && connected && record.status === REVIEW) {
@@ -854,11 +856,12 @@ function renderReviewForm(detail, product, run, record, index) {
   const decision = selectInput("review-decision", ["선택",NORMAL,DEFECT], record.final?.status);
   const fieldset = element("fieldset", undefined, {class:"checks"});
   fieldset.append(element("legend", "최종 불량 유형"));
+  const labelFor = defectLabelFor(product);
   const choices = run.types.map(type => {
     const check = element("input", undefined, {type:"checkbox", value:type});
     check.checked = record.final?.types?.includes(type) || false;
     const caption = element("label");
-    caption.append(check, document.createTextNode(defectLabel(type)));
+    caption.append(check, document.createTextNode(labelFor(type)));
     fieldset.append(caption);
     return check;
   });
@@ -908,9 +911,10 @@ function renderAnalysis(product) {
   const counts = statuses.map(status => run.records.filter(record => resolvedStatus(record) === status).length);
   section.append(container("metrics", ...["전체 검사",...statuses].map((label,index) =>
     container("metric", element("span", label), element("strong", index ? counts[index - 1] : size)))));
-  const typesByName = [...new Set(run.types.map(defectLabel))];
+  const labelFor = defectLabelFor(product);
+  const typesByName = [...new Set(run.types.map(labelFor))];
   renderBars(types, typesByName.map(type => [type,run.records.filter(record =>
-    resolvedStatus(record) === DEFECT && displayedTypes(record).includes(type)).length]), counts[1]);
+    resolvedStatus(record) === DEFECT && displayedTypes(record, labelFor).includes(type)).length]), counts[1]);
   types.append(element("small", "한 이미지에 여러 유형을 확정하면 유형별로 집계합니다."));
   const countReview = run.records.filter(record => record.status === REVIEW).length;
   reviews.append(element("p", "검토 요청 " + countReview + "장 · 전체의 " + (100 * countReview / size).toFixed(1) + "%"));
@@ -918,11 +922,11 @@ function renderAnalysis(product) {
     const matches = run.records.filter(record => record.reason === reason);
     return [reason,matches.length,...[REVIEW,NORMAL,DEFECT].map(status => matches.filter(record => resolvedStatus(record) === status).length)];
   })));
-  renderRecordSearch(detail, product, run);
+  renderRecordSearch(detail, product, run, labelFor);
   app.append(container("columns",types,reviews),detail);
 }
 
-function renderRecordSearch(detail, product, run) {
+function renderRecordSearch(detail, product, run, labelFor) {
   const records = run.records;
   const search = searchInput("record-search", "판정 결과 검색", "이미지 번호, 불량 유형, 검토 사유로 검색");
   const statusFilter = selectInput("record-status", [
@@ -931,7 +935,7 @@ function renderRecordSearch(detail, product, run) {
   const count = element("p", undefined, {"aria-live":"polite"});
   const results = records.map((record, index) => [
     record.name,record.initial,resolvedStatus(record),
-    displayedTypes(record).join(", ") || "—",record.reason || "—",
+    displayedTypes(record, labelFor).join(", ") || "—",record.reason || "—",
     button("열기", () => openRecord(product, run, index))]);
   const list = table(["이미지 번호","1차","현재 결과","불량 유형","검토 사유","확인"],results);
   const rows = [...list.querySelectorAll("tbody tr")];
@@ -941,7 +945,7 @@ function renderRecordSearch(detail, product, run) {
       const record = records[index];
       const status = resolvedStatus(record);
       const matchesStatus = !statusFilter.value || statusFilter.value === status;
-      const matchesText = matchesQuery(search.input.value, record.name, record.initial, status, ...displayedTypes(record), ...resolvedTypes(record), record.reason);
+      const matchesText = matchesQuery(search.input.value, record.name, record.initial, status, ...displayedTypes(record, labelFor), ...resolvedTypes(record), record.reason);
       row.hidden = !matchesStatus || !matchesText;
       if (!row.hidden) visible++;
     });
@@ -1010,6 +1014,6 @@ app.addEventListener("input",markFormDirty);
 app.addEventListener("change",markFormDirty);
 
 </script>
-<script src="dashboard.js"></script>
+<script src="dashboard.js?v=4"></script>
 </body>
 </html>

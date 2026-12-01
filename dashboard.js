@@ -69,7 +69,8 @@ function dashboard() {
     .sort((a,b) => new Date(b.date) - new Date(a.date));
   const statuses = [NORMAL, DEFECT, REVIEW];
   const dailyTypes = new Map();
-  const knownTypes = new Set((product?.types || []).map(defectLabel));
+  const labelFor = defectLabelFor(product);
+  const knownTypes = new Set(product?.types || []);
   const counts = new Map(), typeCounts = new Map(), daily = new Map(), latest = [];
   let size=0;
   for(const r of runs) {
@@ -81,7 +82,7 @@ function dashboard() {
       size++; counts.set(status,(counts.get(status)||0)+1);
       const idx=statuses.indexOf(status);
       if(idx>=0) daily.get(key)[idx]++;
-      if(status===DEFECT) for(const label of displayedTypes(rec)) {
+      if(status===DEFECT) for(const label of displayedTypes(rec, labelFor)) {
         knownTypes.add(label);
         typeCounts.set(label,(typeCounts.get(label)||0)+1);
         const countsOnDate = dailyTypes.get(key);

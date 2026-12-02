@@ -565,8 +565,101 @@ const cloud = (() => {
       : "";
   }
 
-  return {api,preview};
+  async function token() {
+    const c = await db();
+    const {data:{session},error} = await c.auth.getSession();
+    if(error) throw error;
+    return session?.access_token || "";
+  }
+  return {api,preview,token};
 })();
+
+</script>
+<script>window.INSPECTION_RUNPOD_CONFIG = {baseUrl:""};</script>
+<script>
+/* Supabase remains the team store; only GPU requests go to the configured RunPod. */
+(function(root,create){
+  if(typeof module==='object'&&module.exports)module.exports=create;
+  else root.runpod=create({cloud:cloud,team:root.INSPECTION_TEAM_CONFIG||{},config:root.INSPECTION_RUNPOD_CONFIG||{},fetch:root.fetch.bind(root),document:root.document,});
+})(globalThis,function createRunPod(options){
+ 'use strict';
+ const ENGINE='dino-7b-convnextv2-large-recheck-v2',jobServers=new Map();
+ let base=options.config?.baseUrl||'',cached=null,cachedAt=0;
+ function normalize(value){
+  const url=new URL(String(value).trim());
+  const local=['localhost','127.0.0.1'].includes(url.hostname);
+  if(!(url.protocol==='https:'&&/^[a-z0-9]+-\d+\.proxy\.runpod\.net$/i.test(url.hostname))&&!(local&&['http:','https:'].includes(url.protocol)))throw new Error('RunPod의 HTTPS HTTP Service 주소를 입력하세요. 개발용 localhost도 사용할 수 있습니다.');
+  if(url.username||url.password||url.search||url.hash||!['','/'].includes(url.pathname))throw new Error('서버 주소에 계정 정보·쿼리·경로를 넣지 마세요.');
+  return url.origin;
+ }
+ function setBase(value){base=value?normalize(value):'';cached=null;cachedAt=0;return base;}
+ try{if(base)base=normalize(base);}catch{base='';}
+ function fail(message,status){const error=new Error(message);error.status=status;return error;}
+ async function fetchJSON(url,init={},timeout=15000){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+  let response;
+  try{response=await options.fetch(url,{...init,signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});}catch(error){throw fail(error.name==='AbortError'?'서버 응답 시간이 초과됐습니다. RunPod 상태와 로그를 확인하세요.':'RunPod 연결에 실패했습니다. HTTPS 주소·8000 포트·서버 실행·CORS를 확인하세요. HTML은 GitHub Pages 또는 localhost 서버에서 여세요.',0);}finally{clearTimeout(timer);}
+  let data;try{data=await response.json();}catch{throw fail('RunPod가 JSON 대신 다른 응답을 반환했습니다. 서버 주소와 실행 상태를 확인하세요.',response.status);}
+  if(!response.ok)throw fail(typeof data.detail==='string'?data.detail:'서버 요청을 처리하지 못했습니다 ('+response.status+').',response.status);
+  return data;
+ }
+ async function health(force=false,target=base){
+  if(!target)return {compute:false,engine:ENGINE,message:'RunPod 서버 연결에서 주소를 설정하세요.'};
+  if(!force&&target===base&&cached&&Date.now()-cachedAt<3000)return cached;
+  const result=await fetchJSON(normalize(target)+'/health',{},10000);
+  const expected=new URL(options.team.url).hostname;
+  if(result.service!=='ceo-runpod-v2'||result.supabaseHost!==expected)throw fail('현재 웹과 같은 Supabase 프로젝트를 사용하는 검사 서버가 아닙니다.',400);
+  if(result.engine!==ENGINE || result.models?.primary!=='facebook/dinov3-vit7b16-pretrain-lvd1689m' || result.models?.types!=='convnextv2_large.fcmae_ft_in22k_in1k')throw fail('선정한 DINOv3-7B + ConvNeXt V2 Large 서버가 아닙니다.',400);
+  if(target===base){cached=result;cachedAt=Date.now();}
+  return result;
+ }
+ async function remote(path,init={},target=base){
+  if(!target)throw fail('먼저 RunPod 서버 연결에서 주소를 설정하세요.',503);
+  await health(false,target);
+  const token=await options.cloud.token();if(!token)throw fail('편집자로 먼저 로그인하세요.',401);
+  return fetchJSON(target+path,{...init,headers:{...(init.headers||{}),Authorization:'Bearer '+token}},init.body instanceof FormData?90000:15000);
+ }
+ async function api(path,request={}){
+  const method=request.method||'GET';
+  if(path==='/health')return health().catch(error=>({compute:false,engine:ENGINE,message:error.message}));
+  const job=path.match(/^\/api\/jobs\/(rp_[a-f0-9]+)$/);
+  if(job)return remote('/v1/jobs/'+job[1],{},jobServers.get(job[1])||base);
+  const url=new URL(path,'https://inspection.invalid');
+  const product=url.pathname.match(/^\/api\/products\/([^/]+)\/(train|inspect)$/);
+  if(product&&method==='POST'){
+   const ready=await health();if(!ready.compute)throw fail(ready.message||'GPU 모델을 준비하고 있습니다.',503);
+   const id=encodeURIComponent(decodeURIComponent(product[1])),action=product[2];let init;
+   if(action==='train'){
+    const csv=request.manifest;
+    if(csv){if(csv.size>2*1024**2)throw fail('정답 CSV는 2MB 이하로 선택하세요.',413);const form=new FormData();form.append('revision',String(request.data.revision));form.append('manifest',csv,csv.name);init={method:'POST',body:form};}
+    else init={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(request.data)};
+   }else{
+    const files=request.body.getAll('images');
+    if(!files.length||files.length>2500||files.some(f=>f.size>20*1024**2)||files.reduce((n,f)=>n+f.size,0)>64*1024**2)throw fail('검사는 파일당 20MB, 전체 64MB, 1~2500장 이내로 나누어 실행하세요.',413);
+    init={method:'POST',body:request.body};
+   }
+   init.headers={...(init.headers||{}),'X-Idempotency-Key':globalThis.crypto?.randomUUID?.()||'request_'+Date.now()+'_'+Math.random().toString(36).slice(2)};
+   const result=await remote('/v1/products/'+id+'/'+action+(action==='inspect'?'?revision='+encodeURIComponent(url.searchParams.get('revision')):''),init);
+   jobServers.set(result.id,base);return result;
+  }
+  return options.cloud.api(path,request);
+ }
+ function install(){
+  const document=options.document;if(!document||document.getElementById('runpod-settings'))return;
+  const style=document.createElement('style');style.textContent='.runpod-settings{width:min(620px,94vw);max-width:620px}.runpod-settings p{font-size:13px}.runpod-settings input{width:100%;padding:10px;border:1px solid #cbd8e3;border-radius:7px;font:inherit}.runpod-settings output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:12px 0;padding:10px;background:#eef5fa;border-radius:7px}.runpod-settings .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}';document.head.append(style);
+  const dialog=document.createElement('dialog');dialog.id='runpod-settings';dialog.className='runpod-settings';
+  dialog.innerHTML='<form id="runpod-settings-form"><h2>RunPod 서버 연결</h2><p>DINOv3-7B → ConvNeXt V2 Large</p><label for="runpod-url">HTTP Service 주소</label><input id="runpod-url" type="url" placeholder="https://POD_ID-8000.proxy.runpod.net" autocomplete="off"><p>기존 Supabase 로그인으로 작업 권한을 확인합니다. 서버 비밀 키와 HF 토큰은 이 화면에 입력하지 않습니다.</p><p>주소 적용은 현재 열린 화면에서 유지됩니다. 새로고침 후에도 쓰려면 index.html의 INSPECTION_RUNPOD_CONFIG.baseUrl에 서버 주소를 설정하세요.</p><output id="runpod-state" aria-live="polite"></output><div class="actions"><button type="submit" class="btn primary">주소 적용</button><button type="button" id="runpod-test" class="btn">연결 확인</button><button type="button" id="runpod-close" class="btn">닫기</button></div></form>';
+  document.body.append(dialog);const input=document.getElementById('runpod-url'),output=document.getElementById('runpod-state'),form=document.getElementById('runpod-settings-form');
+  const control=document.createElement('button');control.type='button';control.className='btn';control.textContent='RunPod 서버 연결';control.id='runpod-connect';
+  (document.querySelector('.rail .system')||document.querySelector('main')||document.body).append(control);
+  control.onclick=()=>{if(typeof busy!=='undefined'&&busy)return;input.value=base;output.textContent=base?'현재 적용된 주소가 있습니다. 연결 확인을 누르세요.':'RunPod에서 제공하는 HTTPS 주소를 입력하세요.';dialog.showModal();};
+  form.onsubmit=event=>{event.preventDefault();try{setBase(input.value);output.textContent='주소를 적용했습니다. 연결 확인으로 GPU 모델 준비 상태를 확인하세요.';document.dispatchEvent(new CustomEvent('runpod:changed'));}catch(error){output.textContent=error.message;}};
+  document.getElementById('runpod-test').onclick=async()=>{output.textContent='서버 연결 확인 중…';try{const candidate=normalize(input.value),result=await health(true,candidate);setBase(candidate);output.textContent=(result.compute?'GPU 준비 완료':'서버 연결됨 · 모델 준비 중 또는 설정 확인 필요')+'\n'+result.message+'\n모델: DINOv3-7B → ConvNeXt V2 Large'+(result.gpu?'\nGPU: '+result.gpu:'');document.dispatchEvent(new CustomEvent('runpod:changed'));}catch(error){output.textContent=error.message;}};
+  document.getElementById('runpod-close').onclick=()=>dialog.close();
+ }
+ if(options.document){if(options.document.readyState==='loading')options.document.addEventListener('DOMContentLoaded',install);else install();}
+ return {api,health,setBase,getBase:()=>base,normalize};
+});
 
 </script>
 <script>
@@ -730,7 +823,7 @@ function selectInput(id, options, value) {
   return select;
 }
 
-const api = (path, options) => cloud.api(path, options);
+const api = (path, options) => runpod.api(path, options);
 
 function productPath(product, suffix = "") {
   return "/api/products/" + encodeURIComponent(product.id) + suffix;
@@ -917,9 +1010,17 @@ function uploadForm(files, fields = {}) {
 }
 
 async function waitForJob(job, label) {
+  const started = Date.now();
+  let failures = 0;
   for (;;) {
+    if(Date.now()-started>45*60*1000) throw new Error("웹 대기 시간이 지났습니다. 서버 작업은 계속될 수 있습니다. 새로 요청하기 전에 학습·검사 이력과 서버 로그를 확인하세요. 작업 ID: "+job.id);
     await new Promise(resolve => setTimeout(resolve,1000));
-    const state = await api("/api/jobs/" + encodeURIComponent(job.id));
+    let state;
+    try {state=await api("/api/jobs/" + encodeURIComponent(job.id));failures=0;}
+    catch(error) {
+      if([0,502,503,504].includes(error.status) && ++failures<=4) continue;
+      throw new Error(error.message+" · 서버에서 계속 실행 중일 수 있습니다. 이력 확인 후 다시 요청하세요. 작업 ID: "+job.id);
+    }
     if (state.state === "done") return state.result;
     if (state.state === "error") throw new Error(state.message);
     byId("task-message").textContent = state.message || label + " 진행 중";
@@ -1040,7 +1141,7 @@ function renderTraining(product) {
   const data = panel("학습 이미지 등록");
   const label = selectInput("training-label", [NORMAL, ...product.types]);
   const picker = imagePicker("training", {folderOnly:true});
-  data.append(element("p", "정답 유형을 고르고 해당 폴더를 선택하세요."),
+  data.append(element("p", "정답 유형을 고르고 해당 유형의 이미지 폴더를 선택하세요."),
     element("label", "정답 유형", {for:"training-label"}), label, picker.fields, picker.status,
     container("actions", permittedButton("학습 데이터에 추가", () => perform(
       () => addTrainingFolder(product,picker.images(),label.value),
@@ -1051,6 +1152,7 @@ function renderTraining(product) {
   data.append(table(["정답 유형","학습 대기 이미지"], distribution));
 
   const train = panel("모델 학습");
+  train.append(element("p", "유형별로 등록한 이미지를 정답으로 사용해 학습합니다. 학습·검증 데이터는 서버에서 자동으로 나눕니다."));
   let modelStatus = "정상과 등록한 모든 불량 유형에 이미지가 있어야 학습할 수 있습니다.";
   if (product.requiresRetraining) {
     modelStatus = "학습에 사용한 이미지가 삭제되었습니다. 남은 데이터로 다시 학습하면 검사를 시작할 수 있습니다.";
@@ -1061,7 +1163,7 @@ function renderTraining(product) {
   if (product.model && !usableModel(product) && !product.requiresRetraining) {
     modelStatus = "이전 실험의 모델 버전 v" + product.model.version + "입니다. 이 작업기에 맞는 모델을 학습하세요.";
   }
-  train.append(element("p", compute ? modelStatus : "학습을 실행하려면 Python 작업기를 켜세요. 학습 폴더는 작업기가 꺼져 있어도 등록할 수 있습니다."));
+  train.append(element("p", compute ? modelStatus : "학습을 실행하려면 RunPod 서버 연결에서 GPU 준비 상태를 확인하세요. 학습 폴더는 작업기가 꺼져 있어도 등록할 수 있습니다."));
   const submit = button(usableModel(product) ? "추가 학습 실행" : "학습 실행", () =>
     perform(() => commitTraining(product),"학습을 완료하고 이력에 저장했습니다.","학습"),true);
   const switching=product.trainingHistory?.some(row=>row.entries?.some(entry=>entry.asset)) && (!product.model?.asset || product.model.engine!==activeEngine);
@@ -1069,6 +1171,8 @@ function renderTraining(product) {
   submit.disabled = !connected || !compute || (!entries.length && !switching);
   train.append(element("p","학습 대기 "+entries.length+"장"));
   train.append(submit);
+  if(product.model?.automaticSplit) train.append(element("p", "이 모델은 자동 학습·검증 분할을 사용했습니다. 보고서의 고정 분할 평가와는 구분하세요."));
+  if(product.model?.unavailable?.length) train.append(element("p", "학습·검증 정답 부족으로 자동 유형 판정에서 제외: "+product.model.unavailable.join(", ")));
   app.append(container("columns", setup, data), renderTrainingFolders(product), train, renderTrainingHistory(product));
 }
 
@@ -1176,7 +1280,7 @@ async function runInspection(product, files, name) {
 function renderInspection(product) {
   const section = panel("검사 이미지 업로드");
   const ready = connected && compute && usableModel(product);
-  section.append(element("p", !compute ? "검사를 실행하려면 Python 작업기를 켜세요. 이전 검사는 결과 분석에서 확인할 수 있습니다." : ready ? product.name + " · 학습 버전 v" + product.model.version :
+  section.append(element("p", !compute ? "검사를 실행하려면 RunPod 서버 연결에서 GPU 준비 상태를 확인하세요. 이전 검사는 결과 분석에서 확인할 수 있습니다." : ready ? product.name + " · 학습 버전 v" + product.model.version :
     "학습 탭에서 이 제품의 학습을 완료하면 검사가 활성화됩니다."));
   const picker = imagePicker("inspection", {folderOnly:true, disabled:!ready});
   const name = element("input", undefined, {
@@ -1849,7 +1953,7 @@ function shell() {
     nav.append(b);
   }
   byId("workspace-status").textContent = !connected ? "공동 저장소 연결 확인 중" :
-    !compute ? "공동 저장소 연결 · 작업기 꺼짐" : activeEngine.startsWith("rgb") ? "공동 저장소 연결 · CPU 작업기" : "공동 저장소 연결 · GPU 작업기";
+    !compute ? "공동 저장소 연결 · RunPod 준비 필요" : activeEngine.startsWith("rgb") ? "공동 저장소 연결 · CPU 작업기" : "공동 저장소 연결 · RunPod GPU";
   const login = byId("login-toggle");
   login.textContent = editor ? "편집자 로그아웃" : "편집자 로그인";
   login.disabled = !connected;
@@ -2050,6 +2154,7 @@ byId("login-form").onsubmit=async e=>{
   } catch(error){byId("login-error").textContent=error.message;}
   finally{password.value="";}
 };
+document.addEventListener("runpod:changed",()=>syncWorkspace(true));
 render();syncWorkspace(true);
 setInterval(()=>syncWorkspace(),4000);
 window.addEventListener("focus",()=>syncWorkspace());
@@ -2057,3 +2162,4 @@ window.addEventListener("focus",()=>syncWorkspace());
 </script>
 </body>
 </html>
+

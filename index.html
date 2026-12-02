@@ -1561,25 +1561,19 @@ let activeInspectionProgress = null;
 
 function workflowProgress(product, run, activity = null) {
   const item = (state, detail) => ({state, detail});
+  // Match the completed models shown in the existing training-history panel,
+  // including older products that retain a model without detailed history rows.
+  const learningHistory = trainingHistoryRows(product);
+  const latestModel = learningHistory.at(-1)?.model;
+  const trained = learningHistory.length
+    ? item("done", "학습 이력 " + learningHistory.length + "개 · v" + latestModel.version)
+    : item("pending", product.data?.length ? product.data.length + "장 학습 대기" : "학습 전");
   if (activity?.productId === product.id) {
-    if (activity.phase === "registering") return [item("running","이미지 전송 중"),item("pending","검사 전"),item("pending","검토 전"),item("pending","분석 전")];
-    if (activity.phase === "inspecting") return [item("done",activity.count+"장 등록 완료"),item("running","AI 검사 진행 중"),item("pending","검토 전"),item("pending","분석 전")];
-    if (activity.phase === "error") return activity.registered
-      ? [item("done",activity.count+"장 등록 완료"),item("error","검사 작업 실패"),item("pending","검토 전"),item("pending","분석 전")]
-      : [item("error","등록 요청 실패"),item("pending","검사 전"),item("pending","검토 전"),item("pending","분석 전")];
+    if (activity.phase === "registering") return [trained,item("running","검사 이미지 전송 중"),item("pending","검토 전"),item("pending","분석 전")];
+    if (activity.phase === "inspecting") return [trained,item("running","AI 검사 진행 중"),item("pending","검토 전"),item("pending","분석 전")];
+    if (activity.phase === "error") return [trained,item("error",activity.registered ? "검사 작업 실패" : "검사 이미지 전송 실패"),item("pending","검토 전"),item("pending","분석 전")];
   }
   const records = Array.isArray(run?.records) ? run.records : [];
-  const linkedImage = record => typeof record.preview === "string" && record.preview.trim().length > 0;
-  let registered;
-  if (records.length) {
-    const linked = records.filter(linkedImage).length;
-    registered = linked === records.length ? item("done",linked+"장 등록 기록 확인")
-      : item("unknown",linked ? "이미지 등록 기록 "+linked+"/"+records.length+"장" : "이미지 등록 정보 없음");
-  } else {
-    const entries = [...(product.data || []),...(product.trainingHistory || []).flatMap(row=>row.entries || [])];
-    const assets = new Set(entries.map(entry=>entry?.asset).filter(asset=>typeof asset==="string"&&asset.trim()));
-    registered = assets.size ? item("done","학습 이미지 "+assets.size+"장 등록") : item("pending","등록 전");
-  }
   const state = String(run?.state || run?.status || "").toLowerCase();
   const running = ["queued","running","pending","processing"].includes(state);
   const failed = ["error","failed","cancelled","canceled"].includes(state);
@@ -1587,19 +1581,19 @@ function workflowProgress(product, run, activity = null) {
   const inspected = validRecords && !running && !failed;
   const inspection = failed ? item("error","검사 작업 실패") : running ? item("running","AI 검사 진행 중")
     : inspected ? item("done",records.length+"장 검사 결과 저장") : item("pending",records.length ? "검사 완료 정보 없음" : "검사 전");
-  if (!inspected) return [registered,inspection,item("pending","검토 전"),item("pending","분석 전")];
+  if (!inspected) return [trained,inspection,item("pending","검토 전"),item("pending","분석 전")];
   const review = reviewSummary(run);
   const reviewed = !review.total ? item("skipped","검토 대상 없음") : review.pending
     ? item("running",review.completed+"/"+review.total+"장 검토 완료") : item("done",review.total+"장 검토 완료");
   const analysis = review.pending ? item("pending","검토 완료 후 분석") : item("done","분석 결과 준비 완료");
-  return [registered,inspection,reviewed,analysis];
+  return [trained,inspection,reviewed,analysis];
 }
 
 function renderWorkflow(product) {
   const run = history(product);
   const activity = currentTab === "검사" ? activeInspectionProgress : null;
   const steps = workflowProgress(product,run,activity);
-  const labels = ["이미지 등록", "AI 검사", "관리자 검토", "결과 분석"];
+  const labels = ["이미지 학습", "AI 검사", "관리자 검토", "결과 분석"];
   const block = container("workflow-block");
   const flow = element("ol",undefined,{class:"workflow","aria-label":"검사 작업 단계"});
   labels.forEach((label,index)=>{
@@ -1614,9 +1608,9 @@ function renderWorkflow(product) {
     flow.append(node);
   });
   block.append(flow,element("p",activity?.productId===product.id
-    ? "현재 요청한 검사 작업의 진행 상태입니다."
-    : run ? "진행 기준 · "+runName(run)+" · 등록 정보와 저장된 검사·검토 결과를 확인합니다."
-      : "저장된 이미지 등록 기록을 기준으로 표시합니다. 모델 보유만으로 단계를 완료 처리하지 않습니다.",
+    ? "이미지 학습은 저장된 학습 이력, AI 검사부터는 현재 요청한 검사 작업을 기준으로 표시합니다."
+    : run ? "진행 기준 · 이미지 학습은 제품의 학습 이력, 검사·검토·분석은 ‘"+runName(run)+"’의 저장 결과를 확인합니다."
+      : "제품의 저장된 학습 이력을 기준으로 표시합니다. 이미지만 추가한 상태는 학습 완료로 표시하지 않습니다.",
     {class:"workflow-scope"}));
   const previous = app.querySelector(".workflow-block");
   if(previous)previous.replaceWith(block);else app.append(block);

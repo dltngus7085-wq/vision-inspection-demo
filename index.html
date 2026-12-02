@@ -203,6 +203,16 @@ input,select,textarea{border:1px solid #cfd9e3;border-radius:7px;background:#fff
 @media(max-width:500px){.brand span.brand-tagline{max-width:185px;font-size:8px}.system .btn{font-size:11px}.brand strong{font-size:20px}.brand-icon{display:none}.workflow li{flex-direction:column;gap:4px;font-size:11px}.workflow .step-mark{width:22px;height:22px}.analysis-sidebar{grid-template-columns:1fr}.analysis-sidebar .panel{grid-column:1!important}.result-image-grid{grid-template-columns:1fr}.result-card{grid-template-columns:105px minmax(0,1fr);min-height:140px}.result-card-image .review-image{height:115px}.result-card-meta>strong{font-size:14px}.decision-line,.decision-line b{font-size:12px}.result-card-types{font-size:12px}.raw-toggle{font-size:12px}.record-media{padding:12px 43px;min-height:180px}.record-media .image-arrow{width:32px;height:48px;font-size:30px}.image-arrow.previous{left:5px}.image-arrow.next{right:5px}#record-dialog{padding:17px;width:96vw}.record-media .placeholder{min-height:140px!important}.review-choice-group{grid-template-columns:1fr 1fr}}
 
 </style>
+<style id="ceo-aoi-progress-correction">
+
+.workflow-block{margin:18px 0 20px}.workflow-block .workflow{margin:0 0 7px}.workflow-label{display:grid;gap:1px}.workflow-label>small{font-size:11px;font-weight:400;color:#7d8796;line-height:1.4}.workflow-scope{font-size:11px;color:#83909e;margin:0;padding-left:2px}
+.workflow li.running{color:#155e82;background:#edf6fb;border-color:#a6c9de}.workflow li.running .step-mark{background:#1c6b94;color:#fff;border-color:#1c6b94}.workflow li.skipped,.workflow li.unknown{color:#6f7d8d;background:#f4f6f8;border-color:#dfe5eb}.workflow li.skipped .step-mark,.workflow li.unknown .step-mark{color:#8794a1;background:#edf1f5}.workflow li.error{color:#a53343;background:#fff0f1;border-color:#e5bcc3}.workflow li.error .step-mark{background:#b23d4b;color:white;border-color:#b23d4b}
+.result-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.history-title{justify-content:flex-start}.history-title-label{display:flex;align-items:center;justify-content:flex-start;gap:10px;flex-wrap:wrap}.history-title-label h3{flex:none;margin:0}.history-title-label>.btn{flex:none;white-space:nowrap}.history-title-label>.review-status{margin:0}
+@media(min-width:1100px){.analysis-overview>.history-title{grid-column:1/-1;grid-row:2;align-self:center}.analysis-overview>.model-profile{grid-column:1;grid-row:3;align-self:center}.analysis-overview>.result-metrics{grid-column:2;grid-row:3}.analysis-overview .history-title-label{gap:10px}}
+@media(max-width:760px){.result-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workflow-label>small{font-size:10px}.workflow-scope{font-size:10px}.history-title-label .review-status{width:auto}}
+@media(max-width:500px){.workflow-label>small{font-size:9px}.workflow li{padding:8px 4px}.history-title-label{gap:8px}}
+
+</style>
 </head>
 <body>
 <header class="rail ceo-header">
@@ -1142,14 +1152,25 @@ function table(headers, rows) {
 }
 
 async function runInspection(product, files, name) {
-  const body = uploadForm(files,{name});
-  const job = await api(productPath(product,"/inspect?revision=" + product.revision), {method:"POST",body});
-  const result = await waitForJob(job,"검사");
-  applyProduct(result.product);
-  selectedRun = result.runId;
-  historyQuery = "";
-  currentTab = "결과 분석";
-  return product.name + " · " + result.count + "장 검사 결과를 공동 저장소에 저장했습니다.";
+  activeInspectionProgress = {productId:product.id,phase:"registering",registered:false,count:files.length};
+  renderWorkflow(product);
+  try {
+    const body = uploadForm(files,{name});
+    const job = await api(productPath(product,"/inspect?revision=" + product.revision), {method:"POST",body});
+    activeInspectionProgress = {...activeInspectionProgress,phase:"inspecting",registered:true};
+    renderWorkflow(product);
+    const result = await waitForJob(job,"검사");
+    applyProduct(result.product);
+    selectedRun = result.runId;
+    historyQuery = "";
+    currentTab = "결과 분석";
+    activeInspectionProgress = null;
+    return product.name + " · " + result.count + "장 검사 결과를 공동 저장소에 저장했습니다.";
+  } catch(error) {
+    activeInspectionProgress = {...activeInspectionProgress,phase:"error"};
+    renderWorkflow(product);
+    throw error;
+  }
 }
 
 function renderInspection(product) {
@@ -1238,7 +1259,7 @@ function renderRunTitle(product, section, run) {
       historyQuery = "";
     }, "결과 이름을 저장했습니다.","결과 이름 저장");
   };
-  section.append(container("row history-title", container("history-title-label", title, reviewStatus(run)), edit), editor);
+  section.append(container("row history-title", container("history-title-label", title, edit, reviewStatus(run))), editor);
 }
 
 function recordImage(record, thumbnail = false) {
@@ -1495,15 +1516,16 @@ function renderBars(host, entries, scale) {
   }
 }
 
-const analysisState = {key:"", raw:false, layout:"grid", status:"", query:"", page:1};
+const RESULTS_PAGE_SIZE = 24;
+const analysisState = {key:"", layout:"grid", status:"", query:"", page:1};
 
-function analysisDecision(record, raw = false) {
-  return {status:raw ? record.status : resolvedStatus(record), types:raw ? (record.types || []) : resolvedTypes(record)};
+function analysisDecision(record) {
+  return {status:resolvedStatus(record), types:resolvedTypes(record)};
 }
 
-function analysisRecords(run, raw, query = "", status = "", labelFor = value => value) {
+function analysisRecords(run, query = "", status = "", labelFor = value => value) {
   return run.records.map((record,index) => ({record,index})).filter(({record}) => {
-    const decision = analysisDecision(record, raw);
+    const decision = analysisDecision(record);
     return (!status || decision.status === status) && matchesQuery(query, record.name, record.initial,
       decision.status, ...decision.types.map(labelFor), ...decision.types, record.reason);
   });
@@ -1535,24 +1557,69 @@ function downloadInspection(product, run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+let activeInspectionProgress = null;
+
+function workflowProgress(product, run, activity = null) {
+  const item = (state, detail) => ({state, detail});
+  if (activity?.productId === product.id) {
+    if (activity.phase === "registering") return [item("running","이미지 전송 중"),item("pending","검사 전"),item("pending","검토 전"),item("pending","분석 전")];
+    if (activity.phase === "inspecting") return [item("done",activity.count+"장 등록 완료"),item("running","AI 검사 진행 중"),item("pending","검토 전"),item("pending","분석 전")];
+    if (activity.phase === "error") return activity.registered
+      ? [item("done",activity.count+"장 등록 완료"),item("error","검사 작업 실패"),item("pending","검토 전"),item("pending","분석 전")]
+      : [item("error","등록 요청 실패"),item("pending","검사 전"),item("pending","검토 전"),item("pending","분석 전")];
+  }
+  const records = Array.isArray(run?.records) ? run.records : [];
+  const linkedImage = record => typeof record.preview === "string" && record.preview.trim().length > 0;
+  let registered;
+  if (records.length) {
+    const linked = records.filter(linkedImage).length;
+    registered = linked === records.length ? item("done",linked+"장 등록 기록 확인")
+      : item("unknown",linked ? "이미지 등록 기록 "+linked+"/"+records.length+"장" : "이미지 등록 정보 없음");
+  } else {
+    const entries = [...(product.data || []),...(product.trainingHistory || []).flatMap(row=>row.entries || [])];
+    const assets = new Set(entries.map(entry=>entry?.asset).filter(asset=>typeof asset==="string"&&asset.trim()));
+    registered = assets.size ? item("done","학습 이미지 "+assets.size+"장 등록") : item("pending","등록 전");
+  }
+  const state = String(run?.state || run?.status || "").toLowerCase();
+  const running = ["queued","running","pending","processing"].includes(state);
+  const failed = ["error","failed","cancelled","canceled"].includes(state);
+  const validRecords = records.length > 0 && records.every(record=>[NORMAL,DEFECT,REVIEW].includes(record.status));
+  const inspected = validRecords && !running && !failed;
+  const inspection = failed ? item("error","검사 작업 실패") : running ? item("running","AI 검사 진행 중")
+    : inspected ? item("done",records.length+"장 검사 결과 저장") : item("pending",records.length ? "검사 완료 정보 없음" : "검사 전");
+  if (!inspected) return [registered,inspection,item("pending","검토 전"),item("pending","분석 전")];
+  const review = reviewSummary(run);
+  const reviewed = !review.total ? item("skipped","검토 대상 없음") : review.pending
+    ? item("running",review.completed+"/"+review.total+"장 검토 완료") : item("done",review.total+"장 검토 완료");
+  const analysis = review.pending ? item("pending","검토 완료 후 분석") : item("done","분석 결과 준비 완료");
+  return [registered,inspection,reviewed,analysis];
+}
+
 function renderWorkflow(product) {
   const run = history(product);
-  const hasRun = Boolean(run?.records?.length);
-  const summary = run ? reviewSummary(run) : null;
-  const labels = ["이미지 등록", "AI 검사", "관리자 검토", "결과 확정"];
-  const completed = [Boolean(product.data?.length || product.model || hasRun),hasRun,
-    hasRun && !summary.pending,hasRun && !summary.pending];
-  let active = currentTab === "학습" ? 0 : currentTab === "검사" ? 1 : currentTab === "관리자 검토" ? 2 : 3;
-  if (hasRun && summary.pending && currentTab === "결과 분석") active = 2;
-  const flow = element("ol", undefined, {class:"workflow", "aria-label":"검사 작업 단계"});
-  labels.forEach((label,index) => {
-    const item = element("li", undefined, {class:completed[index] ? "done" : active === index ? "active" : ""});
-    const mark = element("span", completed[index] ? "✓" : String(index+1), {class:"step-mark", "aria-hidden":"true"});
-    item.append(mark, element("span", label));
-    if (active === index) item.setAttribute("aria-current","step");
-    flow.append(item);
+  const activity = currentTab === "검사" ? activeInspectionProgress : null;
+  const steps = workflowProgress(product,run,activity);
+  const labels = ["이미지 등록", "AI 검사", "관리자 검토", "결과 분석"];
+  const block = container("workflow-block");
+  const flow = element("ol",undefined,{class:"workflow","aria-label":"검사 작업 단계"});
+  labels.forEach((label,index)=>{
+    const step = steps[index];
+    const node = element("li",undefined,{class:step.state,"data-workflow-state":step.state,
+      "aria-label":label+" · "+step.detail,title:step.detail});
+    const mark = step.state === "done" ? "✓" : step.state === "skipped" || step.state === "unknown" ? "—"
+      : step.state === "error" ? "!" : String(index+1);
+    node.append(element("span",mark,{class:"step-mark","aria-hidden":"true"}),
+      container("workflow-label",element("span",label),element("small",step.detail)));
+    if(step.state === "running")node.setAttribute("aria-current","step");
+    flow.append(node);
   });
-  app.append(flow);
+  block.append(flow,element("p",activity?.productId===product.id
+    ? "현재 요청한 검사 작업의 진행 상태입니다."
+    : run ? "진행 기준 · "+runName(run)+" · 등록 정보와 저장된 검사·검토 결과를 확인합니다."
+      : "저장된 이미지 등록 기록을 기준으로 표시합니다. 모델 보유만으로 단계를 완료 처리하지 않습니다.",
+    {class:"workflow-scope"}));
+  const previous = app.querySelector(".workflow-block");
+  if(previous)previous.replaceWith(block);else app.append(block);
 }
 
 function renderAnalysis(product) {
@@ -1565,15 +1632,15 @@ function renderAnalysis(product) {
     return;
   }
   const key = product.id + "/" + run.id;
-  if (analysisState.key !== key) Object.assign(analysisState,{key,raw:false,status:"",query:"",page:1});
+  if (analysisState.key !== key) Object.assign(analysisState,{key,status:"",query:"",page:1});
   const controlbar = container("analysis-context");
   renderHistoryPicker(product, controlbar, run);
   section.append(controlbar);
   renderRunTitle(product, section, run);
   const known = {"rgb-edge-logistic-v1":"CPU 기능 테스트", "dino-b-convnextv2-b-v1":"DINOv3 ViT-B/16 + ConvNeXt V2 Base"};
   section.append(element("p", "실행 모델 · " + (run.modelName || known[run.engine] || "이전 이력 · 모델 구성 미기록"), {class:"model-profile"}));
-  const statuses = [NORMAL, DEFECT, REVIEW, "처리 오류"];
-  const counts = statuses.map(status => run.records.filter(record => analysisDecision(record,analysisState.raw).status === status).length);
+  const statuses = [NORMAL, DEFECT, REVIEW];
+  const counts = statuses.map(status => run.records.filter(record => analysisDecision(record).status === status).length);
   const metrics = container("result-metrics");
   ["전체 검사",...statuses].forEach((name,index) => {
     const metric = container("result-metric " + (index ? statusClass(statuses[index-1]) : "total"),
@@ -1603,20 +1670,21 @@ function renderAnalysis(product) {
   reviewPanel.append(reviewCounts);
   const labelFor = defectLabelFor(product);
   const types = panel("불량 유형 분포");
-  const typeNames = [...new Set([...(run.types||[]).map(labelFor), ...run.records.flatMap(record=>analysisDecision(record,analysisState.raw).types.map(labelFor))])];
+  const typeNames = [...new Set([...(run.types||[]).map(labelFor), ...run.records.flatMap(record=>analysisDecision(record).types.map(labelFor))])];
   renderBars(types,typeNames.map(type=>[type,run.records.filter(record=>{
-    const decision=analysisDecision(record,analysisState.raw);
+    const decision=analysisDecision(record);
     return decision.status===DEFECT && decision.types.map(labelFor).includes(type);
   }).length]),counts[1]);
   types.append(element("small","복수 불량 유형은 각각 집계합니다."));
   const reasons = panel("검토 사유별 현황");
   const reasonNames = [...new Set([...REVIEW_REASONS,...reviewed.map(record=>record.reason).filter(Boolean)])];
-  reasons.append(table(["검토 사유","대기","완료"],reasonNames.map(reason=>{
+  reasons.append(table(["검토 사유","요청","대기","정상 확정","불량 확정"],reasonNames.map(reason=>{
     const matches=reviewed.filter(record=>record.reason===reason);
-    return [reason,matches.filter(pendingReview).length,matches.filter(record=>!pendingReview(record)).length];
+    return [reason,matches.length,matches.filter(pendingReview).length,
+      matches.filter(record=>record.final?.status===NORMAL).length,matches.filter(record=>record.final?.status===DEFECT).length];
   })));
   left.append(historyPanel,reviewPanel,types,reasons);
-  const detail = panel(analysisState.raw ? "AI 원본 판정" : "최종 결과");
+  const detail = panel("최종 결과");
   detail.classList.add("analysis-results");
   renderRecordSearch(detail,product,run,labelFor);
   app.append(container("analysis-workspace",left,detail));
@@ -1624,21 +1692,16 @@ function renderAnalysis(product) {
 
 function renderRecordSearch(detail, product, run, labelFor) {
   const toolbar = container("result-toolbar");
-  const toggle = element("input",undefined,{type:"checkbox",id:"analysis-raw",role:"switch"});
-  toggle.checked = analysisState.raw;
-  toggle.onchange = ()=>{analysisState.raw=toggle.checked;analysisState.page=1;render();};
-  const toggleLabel = element("label",undefined,{class:"raw-toggle",for:"analysis-raw"});
-  toggleLabel.append(document.createTextNode("AI 원본 판정"),toggle,element("span",undefined,{class:"switch-track","aria-hidden":"true"}));
   const gridButton = button("격자 보기",()=>{analysisState.layout="grid";fillResults();});
   const listButton = button("목록 보기",()=>{analysisState.layout="list";fillResults();});
   gridButton.classList.add("view-mode"); listButton.classList.add("view-mode");
-  toolbar.append(toggleLabel,container("view-mode-controls",gridButton,listButton));
+  toolbar.append(container("view-mode-controls",gridButton,listButton));
   detail.firstElementChild.classList.add("result-panel-heading");
   detail.prepend(container("result-panel-header",detail.firstElementChild,toolbar));
   const filters = container("result-status-filters");
   const statusButtons = [];
-  for (const status of ["",NORMAL,DEFECT,REVIEW,"처리 오류"]) {
-    const count = status ? run.records.filter(record=>analysisDecision(record,analysisState.raw).status===status).length : run.records.length;
+  for (const status of ["",NORMAL,DEFECT,REVIEW]) {
+    const count = status ? run.records.filter(record=>analysisDecision(record).status===status).length : run.records.length;
     const control = button((status||"전체")+" ("+count+")",()=>{analysisState.status=status;analysisState.page=1;fillResults();});
     control.className="btn status-filter";
     statusButtons.push({status,control}); filters.append(control);
@@ -1651,16 +1714,14 @@ function renderRecordSearch(detail, product, run, labelFor) {
   pages.setAttribute("aria-label","검사 이미지 페이지");
   const exportButton = button("검사 결과 CSV 내보내기",()=>downloadInspection(product,run),true);
   exportButton.disabled=!run.records.length;
-  detail.append(filters,search.field,element("p",analysisState.raw
-    ? "관리자 수정 전 AI 판정을 보고 있습니다. 저장된 최종 판정은 유지됩니다."
-    : "관리자 검토가 저장된 이미지는 확정 결과로 표시됩니다.",{class:"result-view-note"}),items,
+  detail.append(filters,search.field,element("p","관리자 검토가 저장된 이미지는 확정 결과로 표시됩니다.",{class:"result-view-note"}),items,
     container("result-footer",container("pagination-group",count,pages),exportButton));
   function fillResults() {
-    const matches = analysisRecords(run,analysisState.raw,analysisState.query,analysisState.status,labelFor);
-    const pageCount = Math.max(1,Math.ceil(matches.length/9));
+    const matches = analysisRecords(run,analysisState.query,analysisState.status,labelFor);
+    const pageCount = Math.max(1,Math.ceil(matches.length/RESULTS_PAGE_SIZE));
     analysisState.page=Math.max(1,Math.min(pageCount,analysisState.page));
-    const start=(analysisState.page-1)*9;
-    const visible=matches.slice(start,start+9);
+    const start=(analysisState.page-1)*RESULTS_PAGE_SIZE;
+    const visible=matches.slice(start,start+RESULTS_PAGE_SIZE);
     items.replaceChildren();pages.replaceChildren();
     gridButton.setAttribute("aria-pressed",String(analysisState.layout==="grid"));
     listButton.setAttribute("aria-pressed",String(analysisState.layout==="list"));
@@ -1669,12 +1730,12 @@ function renderRecordSearch(detail, product, run, labelFor) {
     else if (analysisState.layout==="list") {
       items.append(table(["이미지","1차","AI 원본","최종 결과","불량 유형","확인"],visible.map(({record,index})=>[
         record.name,record.initial,record.status,resolvedStatus(record),
-        analysisDecision(record,analysisState.raw).types.map(labelFor).join(", ")||"—",
+        analysisDecision(record).types.map(labelFor).join(", ")||"—",
         button("열기",()=>openRecord(product,run,index))])));
     } else {
       const grid=container("result-image-grid");
       for (const {record,index} of visible) {
-        const decision=analysisDecision(record,analysisState.raw);
+        const decision=analysisDecision(record);
         const card=button("",()=>openRecord(product,run,index));
         card.className="result-card";card.setAttribute("aria-label",record.name+" 상세보기");
         const meta=container("result-card-meta",element("strong",record.name),element("span",decision.status,{class:"decision-badge "+statusClass(decision.status)}));
@@ -1687,7 +1748,7 @@ function renderRecordSearch(detail, product, run, labelFor) {
       }
       items.append(grid);
     }
-    count.textContent=matches.length ? "전체 "+matches.length+"건 · "+(start+1)+"–"+Math.min(start+9,matches.length)+"건 표시" : "전체 0건";
+    count.textContent=matches.length ? "전체 "+matches.length+"건 · "+(start+1)+"–"+Math.min(start+RESULTS_PAGE_SIZE,matches.length)+"건 표시" : "전체 0건";
     const pageButton=(label,target,disabled=false)=>{
       const control=button(label,()=>{analysisState.page=target;fillResults();});
       control.disabled=disabled;pages.append(control);return control;

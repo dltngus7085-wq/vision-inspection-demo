@@ -98,7 +98,52 @@ fieldset{padding:0;border:0;margin:0}
 .defect-type-list{display:grid;gap:8px}
 .defect-type-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
 </style>
-<link rel="stylesheet" href="dashboard.css?v=4">
+<style>
+:root{--accent:#205bd7;--ink:#152843;--muted:#576880;--line:#dce4ee;--bg:#f4f7fb}
+body{font-size:14px}
+.rail{position:fixed;inset:0 auto 0 0;width:204px;background:#0b203b;color:#fff;padding:28px 16px;display:flex;flex-direction:column;z-index:2}
+.brand{border-bottom:1px solid #30425b;padding:0 8px 22px;letter-spacing:.06em}.brand strong{font-size:24px}.brand span{display:block;color:#b7c8dc;font-size:13px;letter-spacing:0}
+.rail nav{display:grid;margin:22px 0;border:0;gap:4px}.rail nav button{text-align:left;border:0;color:#c6d4e6;padding:11px 14px;border-radius:6px;background:transparent}.rail nav button[aria-current=page]{background:#235bd6;color:white}.rail nav button:hover{background:#244363}
+.system{margin-top:auto;border-top:1px solid #30425b;padding:16px 6px 0;display:grid;gap:8px}.system small{color:#bed0e6}.system .btn{background:#183451;color:white;border-color:#39506a}
+main{margin:0 0 0 204px;max-width:none;padding:32px clamp(16px,2.5vw,48px)}h1{font-size:clamp(23px,2vw,34px)}h2{font-size:17px}.panel{border-radius:10px;padding:19px;box-shadow:0 2px 6px #11274605}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:20px 0}.kpi{border:1px solid var(--line);border-top:3px solid var(--tone);background:white;border-radius:8px;padding:16px}.kpi strong{display:block;font-size:30px;font-variant-numeric:tabular-nums}.kpi small{color:var(--tone)}
+.dash-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}.dash-grid .panel{min-width:0;margin:0}
+.tools{display:flex;gap:8px;align-items:center}.tools select{width:auto;max-width:160px}
+.recent{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(108px,100%),1fr));gap:8px;margin-top:14px}.sample{min-width:0;text-align:left;background:#fafcff;border:1px solid var(--line);border-radius:7px;padding:8px;color:var(--ink)}.sample img,.sample .placeholder{width:100%;height:88px;object-fit:contain;background:#edf2f7}.sample strong,.sample small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tag{font-size:12px;font-weight:bold;color:#245978}
+.ring{width:116px;height:116px;border-radius:50%;display:grid;place-items:center;flex:none;background:#eef2f7}.ring b{width:78px;height:78px;background:white;border-radius:100%;display:grid;place-items:center;font-size:23px}.dist{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:16px}.legend{list-style:none;padding:0;margin:0;flex:1;min-width:120px}.legend li{border-bottom:1px solid var(--line);padding:4px}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.blank{padding:26px 0;color:var(--muted)}.trend{width:100%;height:132px}.axis{display:flex;justify-content:space-between}.key{font-size:12px;margin-right:12px}
+@media(max-width:1050px){.rail{width:166px}main{margin-left:166px}.kpis{gap:6px}.kpi{padding:10px}.dash-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:800px){.rail{position:static;width:auto;padding:12px 16px;display:block}.brand{padding:0;border:none}.brand strong{font-size:18px}.brand span{display:inline;margin-left:8px}.rail nav{display:flex;margin:8px 0;gap:2px}.rail nav button{padding:6px}.system{display:flex;align-items:center;gap:12px;padding:6px 0}.system button{margin-left:auto}main{margin:0;padding:18px 12px}.kpis{grid-template-columns:repeat(3,1fr)}.dash-grid{grid-template-columns:1fr}}
+
+.trend-stack{display:grid;gap:16px;min-width:0}
+.trend-stack+section{align-self:start}
+.trend-legend{display:flex;flex-wrap:wrap;row-gap:4px;margin:8px 0 5px}
+.trend-stack .trend{display:block;width:100%;height:auto}
+.trend-label{fill:var(--muted);font-size:11px}
+.trend-guide{stroke:var(--line)}
+.review-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(144px,100%),1fr));gap:10px;margin-top:16px}
+.sample .review-image,.sample .placeholder{display:grid;place-items:center;margin:5px 0}
+.review-grid .sample .review-image,.review-grid .sample .placeholder{height:112px}
+.sample:hover{border-color:var(--accent)}
+#record-dialog{width:min(90vw,880px);max-width:none}
+#record-dialog h2{min-width:0;overflow-wrap:anywhere}
+#record-dialog-body .review-image{max-height:60vh}
+#record-dialog-body .placeholder{display:grid;min-height:100px;place-items:center;background:#eef3f6;border-radius:8px;margin-top:10px}
+
+.review-status{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 12px;border:1px solid;border-radius:8px;font-size:14px;line-height:1.5;margin:12px 0}
+.review-status span{font-size:13px}.review-status.pending{color:#8a4c08;background:#fff8e7;border-color:#ead39e}
+.review-status.complete{color:#166346;background:#eaf8f0;border-color:#a9d7be}.review-status.neutral{color:#50637c;background:#f1f5f9;border-color:#d6e0eb}
+.history-title-label{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.history-title-label .review-status{margin:0}
+.record-navigation{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:12px 0}.record-navigation span{color:var(--muted);font-size:14px}
+.review-choice-group{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
+.review-choice{min-height:44px;padding:10px 16px;border:2px solid #cbd6e2;background:#fff;font-weight:650}
+.review-choice[aria-pressed=true].normal-choice{border-color:#19734e;background:#e7f6ed;color:#145b3f}
+.review-choice[aria-pressed=true].defect-choice{border-color:#b63a46;background:#fff0f0;color:#9b2434}
+.review-choice[aria-pressed=true]{box-shadow:inset 0 0 0 1px currentColor}
+.review-save{margin-top:16px}#review-save-status{margin-top:10px;font-size:14px;overflow-wrap:anywhere}#review-save-status[role=alert]{color:#a52d34}
+#record-dialog-body h3{margin-top:18px}.history-title{gap:12px;margin:16px 0 8px}
+@media(max-width:600px){.record-navigation{flex-wrap:wrap}.review-choice-group{display:grid;grid-template-columns:1fr 1fr}.review-choice{font-size:14px;padding:9px}.review-status{width:100%}.history-title-label{width:100%}}
+
+</style>
 </head>
 <body>
 <aside class="rail"><div class="brand"><strong>AI VISION</strong><span>외관 품질검사 시스템</span></div><nav id="rail-nav" aria-label="전체 메뉴"></nav><div class="system"><small id="workspace-status"></small><button class="btn" id="login-toggle">편집자 로그인</button></div></aside>
@@ -155,8 +200,300 @@ fieldset{padding:0;border:0;margin:0}
   </div>
   <div id="record-dialog-body"></div>
 </dialog>
-<script src="team-config.js"></script>
-<script src="cloud.js?v=5"></script>
+<script>
+window.INSPECTION_TEAM_CONFIG = {
+  url: "https://yasqjbsxpzyebifxahot.supabase.co",
+  publishableKey: "sb_publishable_ur2SYBcCGew6k_4CfV1xEg_Q51XCTzz",
+};
+
+</script>
+<script>
+/* GitHub Pages talks to Supabase for storage, editors and compute requests. */
+const cloud = (() => {
+  const config = window.INSPECTION_TEAM_CONFIG || {};
+  const client = config.url && config.publishableKey
+    ? import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.89.0/+esm")
+      .then(({createClient}) => createClient(config.url, config.publishableKey))
+    : null;
+
+  async function db() {
+    if (!client) throw new Error("team-config.js에 Supabase Project URL과 Publishable key를 입력하세요.");
+    return client;
+  }
+
+  async function checked(request) {
+    const {data, error} = await request;
+    if (error) {
+      const fault = new Error(error.message);
+      if (error.code === "40001" || error.code === "23505") fault.status = 409;
+      throw fault;
+    }
+    return data;
+  }
+
+  const map = row => ({
+    data: [], trainingHistory: [], runs: [], ...row.data, id: row.id, revision: row.revision
+  });
+  const conflict = () => Object.assign(new Error("다른 팀원이 변경했습니다. 최신 상태를 확인한 뒤 다시 시도하세요."), {status: 409});
+  const table = c => c.from("inspection_team_products");
+  function decodePayload(product) {
+    const {revision, ...data} = product;
+    return data;
+  }
+
+  async function products(c, revisionsOnly=false) {
+    const result = [];
+    for (let start=0;; start += 500) {
+      const part = await checked(table(c).select(revisionsOnly ? "id,revision" : "id,revision,data")
+        .order("id").range(start,start+499));
+      result.push(...(revisionsOnly ? part : part.map(map)));
+      if (part.length<500) return result;
+    }
+  }
+
+  async function get(c, pid, revision) {
+    const row = await checked(table(c).select("id,revision,data").eq("id",pid).maybeSingle());
+    if (!row || row.revision !== revision) throw conflict();
+    return map(row);
+  }
+
+  async function save(c, product) {
+    const row = await checked(table(c).update({revision:product.revision+1, data:decodePayload(product)})
+      .eq("id",product.id).eq("revision",product.revision).select().maybeSingle());
+    if (!row) throw conflict();
+    return map(row);
+  }
+
+  async function isEditor(c) {
+    const {data:{session}} = await c.auth.getSession();
+    if (!session) return false;
+    return Boolean(await checked(c.from("inspection_team_members").select("user_id").eq("user_id",session.user.id).maybeSingle()));
+  }
+
+  async function authorize(c) {
+    if (!await isEditor(c)) throw new Error("등록된 팀 편집자 계정으로 로그인하세요.");
+  }
+
+  function imageFiles(form) {
+    const files = form.getAll("images");
+    if (!files.length || files.length>2500) throw new Error("한 번에 이미지 1~2500장을 선택하세요.");
+    if (files.some(file => file.size>20*1024**2) || files.reduce((n,file)=>n+file.size,0)>512*1024**2)
+      throw new Error("파일당 20MB, 전체 512MB 이내로 폴더를 나눠 주세요.");
+    return files;
+  }
+
+  async function transfer(bucket, items, uploaded) {
+    for (let i=0; i<items.length; i+=6) {
+      const results=await Promise.allSettled(items.slice(i,i+6).map(async ({key,file})=>{
+        await checked(bucket.upload(key,file,{contentType:file.type || "application/octet-stream"}));
+        uploaded.push(key);
+      }));
+      const failed=results.find(r=>r.status==="rejected");
+      if(failed) throw failed.reason;
+      imageCount(Math.min(i+6,items.length),items.length);
+    }
+  }
+
+  async function removeObjects(c, keys, bucketName="inspection-assets") {
+    const bucket=c.storage.from(bucketName);
+    for(let i=0;i<keys.length;i+=100) await bucket.remove(keys.slice(i,i+100));
+  }
+
+  async function registerFolder(c, product, form) {
+    const label=form.get("label");
+    const name=String(form.get("folder")||"").trim().slice(0,180);
+    if (!name || ![NORMAL,...product.types].includes(label)) throw new Error("정답 유형과 이미지 폴더를 선택하세요.");
+    const folder={id:crypto.randomUUID(),name,createdAt:new Date().toISOString()};
+    const used=new Set([...product.data,...product.trainingHistory.flatMap(row=>row.entries || [])]
+      .filter(entry=>entry.label===label).map(entry=>entry.digest));
+    const items=[], fresh=[], uploaded=[];
+    for (const file of imageFiles(form)) {
+      const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",await file.arrayBuffer())),
+        x=>x.toString(16).padStart(2,"0")).join("");
+      if (used.has(digest)) continue;
+      used.add(digest);
+      const asset="training/"+product.id+"/"+folder.id+"/"+items.length;
+      items.push({key:asset,file});
+      fresh.push({asset,digest,label,folder,name:file.name.slice(0,180)});
+    }
+    if(!fresh.length) throw new Error("같은 유형에 등록된 이미지입니다.");
+    try {
+      await transfer(c.storage.from("inspection-assets"),items,uploaded);
+    } catch(error) {
+      await removeObjects(c,uploaded);
+      throw error;
+    }
+    // Keep bytes if the DB save response is lost after a successful commit.
+    const saved=await save(c,{...product,data:[...product.data,...fresh]});
+    return {product:saved,count:fresh.length};
+  }
+
+  async function queue(c, pid, revision, action, form) {
+    const files=action==="inspect"?imageFiles(form):[];
+    const id=await checked(c.rpc("inspection_begin",{pid,rev:revision,action,run_name:String(form?.get("name")||"").trim()}));
+    if(files.length) {
+      try {
+        await transfer(c.storage.from("inspection-assets"),files.map((file,i)=>({file,key:"incoming/"+id+"/"+i})),[]);
+        await checked(c.rpc("inspection_submit",{jid:id, filenames:files.map(file=>file.name.slice(0,180))}));
+      } catch(error) {
+        await c.rpc("inspection_cancel",{jid:id});
+        throw error;
+      }
+    }
+    return {id};
+  }
+
+  function newestVersion(product) {
+    return Math.max(product.lastModelVersion||0,product.model?.version||0,...product.runs.map(run=>run.version||0));
+  }
+
+  function cleanFields(values) {
+    const clean={};
+    if ("name" in values) {
+      clean.name=values.name.trim();
+      if(!clean.name || clean.name.length>60) throw new Error("제품명은 1~60자로 입력하세요.");
+    }
+    if ("types" in values) {
+      clean.types=values.types;
+      if(clean.types.length>100 || clean.types.some(t=>t.length>100)) throw new Error("불량 유형은 최대 100개, 이름은 100자 이내로 입력하세요.");
+    }
+    return clean;
+  }
+
+  function updateProductTypes(product, types, renames = []) {
+    const changes = new Map(renames);
+    for (const [previous, current] of changes) {
+      if (!product.types.includes(previous) || !types.includes(current)) {
+        throw new Error("기존 유형과 새 유형을 확인하세요.");
+      }
+    }
+    const aliases = new Map(Object.entries(product.typeAliases ?? {}));
+    for (const [previous, current] of aliases) {
+      aliases.set(previous, changes.get(current) ?? current);
+    }
+    for (const [previous, current] of changes) aliases.set(previous, current);
+    const typeAliases = Object.fromEntries([...aliases].filter(([previous, current]) =>
+      previous !== current && types.includes(current)));
+    if (!changes.size) return {...product, types, typeAliases};
+
+    const previousLabel = defectLabelFor(product);
+    function renameEntry(entry) {
+      const label = changes.get(previousLabel(entry.label));
+      return label === undefined ? entry : {...entry, label};
+    }
+    const data = product.data.map(renameEntry);
+    const trainingHistory = product.trainingHistory.map(row => ({
+      ...row, entries:(row.entries || []).map(renameEntry)
+    }));
+    return {...product, types, typeAliases, data, trainingHistory};
+  }
+
+  async function api(path,{method="GET",data,body}={}) {
+    const c=await db();
+    const url=new URL(path,"https://inspection.invalid");
+    const [resource,pid,segment,key,sub,index]=url.pathname.split("/").slice(2).map(decodeURIComponent);
+    if (path==="/health") return checked(c.rpc("inspection_compute"));
+    if (resource==="session") return {editor:await isEditor(c)};
+    if (resource==="login") {
+      const {error}=await c.auth.signInWithPassword(data);
+      if(error) throw new Error("이메일과 비밀번호를 확인하세요.");
+      if(!await isEditor(c)) {
+        await c.auth.signOut({scope:"local"});
+        throw new Error("이 계정은 팀 편집자로 등록되어 있지 않습니다.");
+      }
+      return {editor:true};
+    }
+    if(resource==="logout") return checked(c.auth.signOut({scope:"local"}));
+    if(resource==="revisions") return products(c,true);
+    if(resource==="jobs") {
+      const task=await checked(c.rpc("inspection_job",{jid:pid}));
+      if(!task) throw new Error("작업 이력을 찾을 수 없습니다.");
+      if(task.state==="done") {
+        const row=await checked(table(c).select("id,revision,data").eq("id",task.result.productId).single());
+        const product=map(row);
+        task.result=task.result.runId?{...task.result,product}:product;
+      }
+      return task;
+    }
+    if(resource!=="products") throw new Error("지원하지 않는 요청입니다.");
+    if(method==="GET") return products(c);
+    const revision=data?.revision ?? Number(url.searchParams.get("revision"));
+    if(method==="POST" && ["train","inspect"].includes(segment)) return queue(c,pid,revision,segment,body);
+    await authorize(c);
+    if(!pid) {
+      const clean=cleanFields(data);
+      const id=crypto.randomUUID();
+      const row=await checked(table(c).insert({id,data:{id,...clean,data:[],trainingHistory:[],runs:[],model:null}}).select().single());
+      return map(row);
+    }
+    const p=await get(c,pid,revision);
+    if (!segment && method==="PATCH") {
+      const fields = cleanFields(data);
+      const updated = fields.types ? updateProductTypes(p, fields.types, data.typeRenames) : p;
+      return save(c,{...updated,...fields});
+    }
+    if (!segment && method==="DELETE") {
+      const removed=await checked(table(c).delete().eq("id",pid).eq("revision",revision).select("id").maybeSingle());
+      if(!removed) throw conflict();
+      const inputKeys=[...p.data,...p.trainingHistory.flatMap(row=>row.entries||[])].map(e=>e.asset);
+      const modelKeys=[p.model?.asset,...p.trainingHistory.map(row=>row.model?.asset)];
+      const previewKeys=p.runs.flatMap(run=>run.records.map(rec=>rec.preview));
+      await removeObjects(c,[...new Set([...inputKeys,...modelKeys].filter(Boolean))]);
+      await removeObjects(c,previewKeys.filter(Boolean),"inspection-previews");
+      return {deleted:pid};
+    }
+    if(segment==="folders" && method==="POST") return registerFolder(c,p,body);
+    if(segment==="folders" && method==="DELETE") {
+      const items=p.data.filter(entry=>entry.folder?.id===key);
+      const saved=await save(c,{...p,data:p.data.filter(entry=>entry.folder?.id!==key)});
+      await removeObjects(c,items.map(entry=>entry.asset).filter(Boolean));
+      return saved;
+    }
+    if(segment==="models" && method==="DELETE") {
+      const target=Number(key);
+      const available=(p.trainingHistory || []).filter(row=>row?.model)
+        .sort((a,b)=>Number(a.model.version)-Number(b.model.version));
+      const pos=available.findIndex(row=>Number(row.model.version)===target);
+      const currentMatches=Number(p.model?.version)===target;
+      if(!Number.isFinite(target) || pos<0 && !currentMatches) throw new Error("해당 모델 버전이 없습니다.");
+      const history=available.filter(row=>Number(row.model.version)<target);
+      const removed=available.filter(row=>Number(row.model.version)>=target);
+      if(p.model && Number(p.model.version)>=target && !removed.some(row=>row.model.asset===p.model.asset))
+        removed.push({model:p.model,entries:[]});
+      const saved=await save(c,{...p,trainingHistory:history,model:history.at(-1)?.model||null,
+        requiresRetraining:false,lastModelVersion:newestVersion(p)});
+      const retained=new Set([...(saved.data||[]).map(entry=>entry.asset), saved.model?.asset,
+        ...history.flatMap(row=>[row.model?.asset,...(row.entries||[]).map(entry=>entry.asset)])].filter(Boolean));
+      const keys=[...new Set(removed.flatMap(row=>[row.model?.asset,...(row.entries||[]).map(e=>e.asset)]).filter(Boolean))]
+        .filter(asset=>!retained.has(asset));
+      await removeObjects(c,keys);
+      return saved;
+    }
+    const run=p.runs.find(item=>item.id===key);
+    if(!run) throw new Error("검사 이력을 찾을 수 없습니다.");
+    if(!sub && method==="PATCH") {
+      run.name=data.name.trim().slice(0,80);
+      if(!run.name) throw new Error("검사 이름을 입력하세요.");
+    } else if (sub==="records" && method==="PUT") {
+      const rec=run.records[Number(index)];
+      const allowedTypes=run.types?.length ? run.types : p.types;
+      if(rec?.status!==REVIEW || ![NORMAL,DEFECT].includes(data.status)
+        || !Array.isArray(data.types) || data.status===DEFECT && (!data.types.length || data.types.some(t=>!allowedTypes.includes(t))))
+        throw new Error("최종 판정과 불량 유형을 확인하세요.");
+      rec.final={status:data.status,types:data.status===DEFECT?[...new Set(data.types)]:[],reviewedAt:new Date().toISOString()};
+    } else throw new Error("지원하지 않는 요청입니다.");
+    return save(c,p);
+  }
+  function preview(record) {
+    return record.preview && config.url
+      ? config.url.replace(/\/$/,"")+"/storage/v1/object/public/inspection-previews/"+record.preview.split("/").map(encodeURIComponent).join("/")
+      : "";
+  }
+
+  return {api,preview};
+})();
+
+</script>
 <script>
 "use strict";
 
@@ -533,28 +870,44 @@ async function rollbackTraining(product, model) {
     {method:"DELETE"}));
 }
 
+function trainingHistoryRows(product) {
+  const rows = (product.trainingHistory || []).filter(row => row?.model).map(row => ({
+    ...row, entries:Array.isArray(row.entries) ? row.entries : []
+  }));
+  if (product.model && !rows.some(row => Number(row.model.version) === Number(product.model.version))) {
+    rows.push({model:product.model, entries:[], legacy:true});
+  }
+  return rows.sort((a,b) => Number(a.model.version) - Number(b.model.version));
+}
+
 function renderTrainingHistory(product) {
   const section = panel("학습 이력");
-  const history = product.trainingHistory || [];
+  const history = trainingHistoryRows(product);
   if (!history.length) {
-    section.append(element("p","학습이 완료되면 버전과 사용한 이미지 수가 표시됩니다."));
+    section.append(element("p", "학습이 완료되면 버전과 사용한 이미지 수가 표시됩니다."));
     return section;
   }
-  const rows = history.map(({model,entries},i) => {
+  const rows = history.map(({model, entries, legacy}, i) => {
     const remove = permittedButton("삭제", () => {
-      const remaining = history.slice(0,i);
-      const restored = remaining.at(-1)?.model || null;
-      const versions = history.slice(i).map(row => "v"+row.model.version).join(", ");
+      const restored = history.slice(0,i).at(-1)?.model;
+      const versions = history.slice(i).map(row => "v" + row.model.version).join(", ");
       confirmTrainingChange("학습 이력 삭제",
-        versions + "의 학습 데이터와 모델을 삭제하시겠습니까? " +
-        (restored ? "검사에는 v"+restored.version+"을 적용합니다." : "이 제품은 학습 전 상태로 돌아갑니다."),
-        () => rollbackTraining(product,model),"학습 이력을 삭제했습니다.");
+        versions + "의 학습 이력과 모델을 삭제하시겠습니까? 선택한 버전 이후 학습도 함께 삭제됩니다. " +
+        (restored ? "검사에는 v" + restored.version + "을 적용합니다. " : "이 제품은 학습 전 상태로 돌아갑니다. ") +
+        "기존 검사 결과는 유지됩니다.",
+        () => rollbackTraining(product, model), "학습 이력을 삭제했습니다.");
     });
     remove.classList.add("danger");
-    return ["v"+model.version+(i===history.length-1?" · 사용 중":""), new Date(model.createdAt).toLocaleString("ko-KR"),
-      entries.length+"장", model.trainingCount+"장", trainingFolders({ ...product,data:entries }).map(x=>x.name).join(", "),remove];
+    remove.setAttribute("aria-label", "학습 모델 v" + model.version + " 삭제");
+    const date = model.createdAt && Number.isFinite(new Date(model.createdAt).getTime())
+      ? new Date(model.createdAt).toLocaleString("ko-KR") : "기록 없음";
+    const folders = [...new Set(entries.map(entry => entry.folder?.name).filter(Boolean))].join(", ");
+    return ["v" + model.version + (Number(product.model?.version) === Number(model.version) ? " · 사용 중" : ""),
+      date, legacy ? "기록 없음" : entries.length + "장",
+      Number.isFinite(model.trainingCount) ? model.trainingCount + "장" : "기록 없음",
+      folders || (legacy ? "상세 학습 이력 없음" : "—"), remove];
   }).reverse();
-  section.append(table(["버전","학습 완료","이번 등록","누적 학습","폴더","관리"],rows));
+  section.append(table(["버전", "학습 완료", "이번 등록", "누적 학습", "폴더", "관리"], rows));
   return section;
 }
 
@@ -818,7 +1171,7 @@ function renderRunTitle(product, section, run) {
       historyQuery = "";
     }, "결과 이름을 저장했습니다.","결과 이름 저장");
   };
-  section.append(container("row history-title", title, edit), editor);
+  section.append(container("row history-title", container("history-title-label", title, reviewStatus(run)), edit), editor);
 }
 
 function recordImage(record, thumbnail = false) {
@@ -865,66 +1218,198 @@ function displayedTypes(record, labelFor) {
   return [...new Set(resolvedTypes(record).map(labelFor))];
 }
 
+function pendingReview(record) {
+  return record.status === REVIEW && ![NORMAL, DEFECT].includes(record.final?.status);
+}
+
+function reviewSummary(run) {
+  const requested = run.records.filter(record => record.status === REVIEW);
+  const pending = requested.filter(pendingReview).length;
+  return {total:requested.length, pending, completed:requested.length - pending,
+    label:!requested.length ? "관리자 검토 대상 없음" : pending ? "관리자 검토 대기중" : "관리자 검토 완료"};
+}
+
+function reviewStatus(run) {
+  const summary = reviewSummary(run);
+  const status = container("review-status " + (!summary.total ? "neutral" : summary.pending ? "pending" : "complete"),
+    element("strong", summary.label), element("span", summary.total
+      ? summary.completed + "/" + summary.total + "장 완료 · 대기 " + summary.pending + "장"
+      : "AI 판정에서 검토 요청된 이미지가 없습니다."));
+  status.setAttribute("role", "status");
+  status.setAttribute("aria-live", "polite");
+  return status;
+}
+
 function renderReview(product) {
   const section = panel("관리자 검토");
   app.append(section);
   const run = history(product);
   if (!run) { section.append(element("p", "검사를 실행하면 확인이 필요한 이미지가 표시됩니다.")); return; }
   renderHistoryPicker(product, section, run);
+  section.append(reviewStatus(run));
   const cards = container("review-grid");
   run.records.forEach((record, index) => {
-    if (record.status !== REVIEW) return;
+    if (!pendingReview(record)) return;
     const card = button("", () => openRecord(product, run, index, true));
     card.className = "sample";
-    const status = record.final ? "확정 · " + record.final.status : REVIEW;
-    card.append(element("span", status, {class:"tag"}), recordImage(record, true),
+    card.dataset.recordIndex = String(index);
+    card.setAttribute("aria-label", record.name + " 검토");
+    card.append(element("span", REVIEW, {class:"tag"}), recordImage(record, true),
       element("strong", record.name), element("small", record.reason));
     cards.append(card);
   });
-  section.append(cards.childElementCount ? cards : element("p", "이 검사에는 검토 요청이 없습니다."));
+  section.append(cards.childElementCount ? cards : element("p", reviewSummary(run).total
+    ? "모든 관리자 검토가 완료되었습니다. 확정 결과는 결과 분석에서 확인하세요."
+    : "이 검사에는 검토 요청이 없습니다."));
+}
+
+let recordViewer = null;
+const reviewDrafts = new Map();
+const reviewKey = (product, run, index) => product.id + "/" + run.id + "/" + index;
+function recordIndices(run, reviewOnly) {
+  return run.records.flatMap((record, index) => !reviewOnly || pendingReview(record) ? [index] : []);
+}
+
+function moveRecord(delta) {
+  if (!recordViewer || busy) return;
+  const product = products.find(item => item.id === recordViewer.productId);
+  const run = product?.runs.find(item => item.id === recordViewer.runId);
+  if (!run) return;
+  const indices = recordIndices(run, recordViewer.reviewOnly);
+  const target = indices[indices.indexOf(recordViewer.index) + delta];
+  if (target !== undefined) openRecord(product, run, target, recordViewer.reviewOnly);
 }
 
 function openRecord(product, run, index, allowReview = false) {
+  const latest = products.find(item => item.id === product.id);
+  product = latest || product;
+  run = product.runs.find(item => item.id === run.id) || run;
   const record = run.records[index];
+  if (!record) return;
+  const reviewOnly = Boolean(allowReview && pendingReview(record));
+  recordViewer = {productId:product.id, runId:run.id, index, reviewOnly};
+  const indices = recordIndices(run, reviewOnly);
+  const position = indices.indexOf(index);
   const dialog = byId("record-dialog");
   const body = byId("record-dialog-body");
   byId("record-dialog-title").textContent = record.name;
+  const previous = button("이전 이미지", () => moveRecord(-1));
+  const next = button("다음 이미지", () => moveRecord(1));
+  previous.disabled = position <= 0;
+  next.disabled = position < 0 || position >= indices.length - 1;
+  previous.dataset.recordNav = "previous";
+  next.dataset.recordNav = "next";
+  const counter = element("span", (position + 1) + " / " + indices.length + (reviewOnly ? " · 검토 대기" : " · 전체 이미지"), {"aria-live":"polite"});
+  const navigation = container("record-navigation", previous, counter, next);
   const types = displayedTypes(record, defectLabelFor(product));
-  const summary = ["1차 " + record.initial, "현재 " + resolvedStatus(record), ...types, record.reason];
-  body.replaceChildren(recordImage(record), element("p", summary.filter(Boolean).join(" · ")));
-  if (allowReview && editor && connected && record.status === REVIEW) {
-    renderReviewForm(body, product, run, record, index);
-  }
-  dialog.showModal();
+  const summary = ["1차 " + record.initial, "AI 원본 " + record.status, "최종 결과 " + resolvedStatus(record), ...types, record.reason];
+  body.replaceChildren(navigation, recordImage(record), element("p", summary.filter(Boolean).join(" · ")));
+  body.append(element("small", "이전·다음 버튼 또는 키보드 좌우 방향키로 이동합니다."));
+  if (reviewOnly && editor && connected) renderReviewForm(body, product, run, record, index);
+  else if (record.final) body.append(element("p", "관리자 검토 완료 · 확정 결과가 결과 분석에 반영되었습니다."));
+  if (!dialog.open) dialog.showModal();
 }
 
 function renderReviewForm(detail, product, run, record, index) {
-  const decision = selectInput("review-decision", ["선택",NORMAL,DEFECT], record.final?.status);
-  const fieldset = element("fieldset", undefined, {class:"checks"});
-  fieldset.append(element("legend", "최종 불량 유형"));
+  const key = reviewKey(product, run, index);
+  const draft = reviewDrafts.get(key);
+  let normal = draft?.normal || false;
+  const selected = new Set(draft?.types || []);
   const labelFor = defectLabelFor(product);
-  const choices = run.types.map(type => {
-    const check = element("input", undefined, {type:"checkbox", value:type});
-    check.checked = record.final?.types?.includes(type) || false;
-    const caption = element("label");
-    caption.append(check, document.createTextNode(labelFor(type)));
-    fieldset.append(caption);
-    return check;
-  });
-  fieldset.hidden = decision.value !== DEFECT;
-  decision.onchange = () => { fieldset.hidden = decision.value !== DEFECT; };
-  detail.append(element("label", "최종 판정", {for:"review-decision"}), decision, fieldset,
-    container("actions", permittedButton("최종 판정 저장", () => {
-      byId("record-dialog").close();
-      perform(async () => {
-        if (![NORMAL,DEFECT].includes(decision.value)) throw new Error("최종 판정을 선택하세요.");
-        const types = decision.value === DEFECT ? choices.filter(check => check.checked).map(check => check.value) : [];
-        if (decision.value === DEFECT && !types.length) throw new Error("해당 불량 유형을 선택하세요.");
-        const path = productPath(product,"/runs/" + encodeURIComponent(run.id) + "/records/" + index);
-        applyProduct(await api(path,{method:"PUT",data:{revision:product.revision,status:decision.value,types}}));
-      }, "최종 판정을 제품 이력에 저장했습니다.","최종 판정 저장");
-    }, true)));
+  const available = run.types?.length ? run.types : product.types;
+  const grouped = new Map();
+  for (const type of available) {
+    const name = labelFor(type);
+    if (!grouped.has(name)) grouped.set(name, {name, value:type});
+  }
+  const controls = [];
+  const group = container("review-choice-group");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "최종 판정 선택");
+  const output = element("p", "선택 후 ‘최종 판정 저장’을 누르면 반영됩니다.", {id:"review-save-status", role:"status"});
+  const remember = () => reviewDrafts.set(key, {normal, types:[...selected]});
+  function sync() {
+    normalButton.setAttribute("aria-pressed", String(normal));
+    for (const {control, value} of controls) control.setAttribute("aria-pressed", String(selected.has(value)));
+    remember();
+  }
+  const normalButton = button("정상", () => { normal = true; selected.clear(); sync(); });
+  normalButton.className = "btn review-choice normal-choice";
+  group.append(normalButton);
+  for (const {name, value} of grouped.values()) {
+    const control = button("불량 · " + name, () => {
+      normal = false;
+      if (selected.has(value)) selected.delete(value); else selected.add(value);
+      sync();
+    });
+    control.className = "btn review-choice defect-choice";
+    controls.push({control, value});
+    group.append(control);
+  }
+  sync();
+  const save = permittedButton("최종 판정 저장", async () => {
+    if (busy) return;
+    if (!normal && !selected.size) {
+      output.textContent = "정상 또는 하나 이상의 불량 유형을 선택하세요.";
+      output.setAttribute("role", "alert");
+      return;
+    }
+    busy = true;
+    app.inert = true;
+    const close = byId("record-dialog").querySelector('form[method="dialog"] button');
+    close.disabled = true;
+    const position = recordIndices(run, true).indexOf(index);
+    for (const control of [normalButton, ...controls.map(item => item.control), save,
+      ...byId("record-dialog-body").querySelectorAll("[data-record-nav]")]) control.disabled = true;
+    output.textContent = "최종 판정을 저장하고 있습니다.";
+    try {
+      const path = productPath(product, "/runs/" + encodeURIComponent(run.id) + "/records/" + index);
+      const snapshot = await api(path, {method:"PUT", data:{revision:product.revision,
+        status:normal ? NORMAL : DEFECT, types:normal ? [] : [...selected]}});
+      applyProduct(snapshot);
+      reviewDrafts.delete(key);
+      render();
+      const currentRun = snapshot.runs.find(item => item.id === run.id);
+      const remaining = recordIndices(currentRun, true);
+      if (remaining.length) {
+        openRecord(snapshot, currentRun, remaining[Math.min(Math.max(position, 0), remaining.length - 1)], true);
+        byId("review-save-status").textContent = "저장 완료 · 결과 분석에 반영했습니다. 다음 대기 이미지를 검토하세요.";
+      } else {
+        byId("record-dialog").close();
+        taskStatus("done", "관리자 검토 완료", "모든 검토가 완료되었습니다. 확정 결과를 결과 분석에 반영했습니다.");
+      }
+    } catch (error) {
+      // Keep the user's selection and the record open when persistence fails.
+      output.textContent = error?.status === 409
+        ? "다른 사용자가 이 제품을 변경했습니다. 창을 닫고 새로고침한 뒤 다시 검토하세요."
+        : "저장하지 못했습니다. " + (error?.message || "연결을 확인하고 다시 시도하세요.");
+      output.setAttribute("role", "alert");
+      for (const control of [normalButton, ...controls.map(item => item.control), save]) control.disabled = false;
+      const indices = recordIndices(run, true);
+      const ordinal = indices.indexOf(index);
+      byId("record-dialog-body").querySelector('[data-record-nav="previous"]').disabled = ordinal <= 0;
+      byId("record-dialog-body").querySelector('[data-record-nav="next"]').disabled = ordinal >= indices.length - 1;
+    } finally {
+      close.disabled = false;
+      app.inert = false;
+      busy = false;
+    }
+  }, true);
+  detail.append(element("h3", "최종 판정"), group,
+    element("small", "정상과 불량은 함께 선택할 수 없습니다. 불량 유형은 여러 개 선택할 수 있습니다."),
+    container("actions review-save", save), output);
 }
+
+byId("record-dialog").addEventListener("keydown", event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || busy) return;
+  if (event.target.matches("input, textarea, select, [contenteditable=true]")) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    moveRecord(event.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+byId("record-dialog").addEventListener("cancel", event => { if (busy) event.preventDefault(); });
+byId("record-dialog").addEventListener("close", () => { recordViewer = null; reviewDrafts.clear(); });
 
 function renderBars(host, entries, scale) {
   for (const [name,count] of entries) {
@@ -963,7 +1448,7 @@ function renderAnalysis(product) {
     resolvedStatus(record) === DEFECT && displayedTypes(record, labelFor).includes(type)).length]), counts[1]);
   types.append(element("small", "한 이미지에 여러 유형을 확정하면 유형별로 집계합니다."));
   const countReview = run.records.filter(record => record.status === REVIEW).length;
-  reviews.append(element("p", "검토 요청 " + countReview + "장 · 전체의 " + (100 * countReview / size).toFixed(1) + "%"));
+  reviews.append(element("p", "검토 요청 " + countReview + "장 · 전체의 " + (size ? 100 * countReview / size : 0).toFixed(1) + "%"));
   reviews.append(table(["검토 사유","요청","대기","정상 확정","불량 확정"], REVIEW_REASONS.map(reason => {
     const matches = run.records.filter(record => record.reason === reason);
     return [reason,matches.length,...[REVIEW,NORMAL,DEFECT].map(status => matches.filter(record => resolvedStatus(record) === status).length)];
@@ -1060,6 +1545,245 @@ app.addEventListener("input",markFormDirty);
 app.addEventListener("change",markFormDirty);
 
 </script>
-<script src="dashboard.js?v=4"></script>
+<script>
+let page = "대시보드";
+let connected = false, compute = false, activeEngine = "", editor = false;
+let dashProduct = "", days = 0, resultFilter = "";
+
+const palette = ["#2563eb","#0d8b78","#d78527","#7659af","#d05d70","#5285a0"];
+const statusColors = ["#137c68","#bd4456","#b97710"];
+function permittedButton(label, action, primary=false) {
+  const control = button(label, action, primary);
+  if (!editor || !connected) {
+    control.disabled = true;
+    control.title = connected ? "편집자 로그인 후 사용" : "서버 연결 후 사용";
+  }
+  return control;
+}
+function openPage(next) {
+  page = next;
+  if (TABS.includes(next)) {
+    currentTab = next;
+    if (!products.some(p=>p.id===currentId)) currentId = sortedProducts()[0]?.id || null;
+  } else currentId = null;
+  selectedRun = null;
+  historyQuery = "";
+  render();
+}
+function shell() {
+  const nav = byId("rail-nav");
+  nav.replaceChildren();
+  for (const name of ["대시보드","제품 관리",...TABS]) {
+    const b = button(name,()=>openPage(name));
+    if(name===page) b.setAttribute("aria-current","page");
+    nav.append(b);
+  }
+  byId("workspace-status").textContent = !connected ? "공동 저장소 연결 확인 중" :
+    !compute ? "공동 저장소 연결 · 작업기 꺼짐" : activeEngine.startsWith("rgb") ? "공동 저장소 연결 · CPU 작업기" : "공동 저장소 연결 · GPU 작업기";
+  const login = byId("login-toggle");
+  login.textContent = editor ? "편집자 로그아웃" : "편집자 로그인";
+  login.disabled = !connected;
+}
+const productOrder = new Intl.Collator("ko-KR", {numeric:true, sensitivity:"base"});
+function sortedProducts() {
+  return [...products].sort((a,b) => productOrder.compare(a.name,b.name) || a.id.localeCompare(b.id));
+}
+function productOptions(ordered) {
+  return ordered.map(product => ({value:product.id, label:product.name}));
+}
+function chooseProduct() {
+  const pick = selectInput("workspace-product",productOptions(sortedProducts()),currentId);
+  pick.setAttribute("aria-label","작업 제품");
+  pick.onchange = ()=>{ currentId=pick.value; selectedRun=null; historyQuery=""; render(); };
+  return pick;
+}
+function dateKey(value) {
+  return new Date(value).toLocaleDateString("sv-SE",{timeZone:"Asia/Seoul"});
+}
+function dashboard() {
+  const ordered = sortedProducts();
+  const product = ordered.find(item => item.id === dashProduct) ?? ordered[0];
+  dashProduct = product?.id ?? "";
+  const pick = selectInput("dash-product",productOptions(ordered),dashProduct);
+  pick.disabled = !product;
+  const period = selectInput("dash-days",[{label:"전체 기간",value:"0"},{label:"최근 7일",value:"7"},{label:"최근 30일",value:"30"}],String(days));
+  pick.setAttribute("aria-label","대시보드 제품");period.setAttribute("aria-label","집계 기간");
+  pick.onchange=()=>{dashProduct=pick.value;render();};period.onchange=()=>{days=Number(period.value);render();};
+  app.append(container("page-head",container("",element("h1","외관불량 판정 대시보드"),element("p","반도체 · 전자부품 검사 현황")),container("tools",period,pick)));
+  const now = Date.now();
+  const week = Array.from({length:7}, (_,i) => dateKey(now - (6-i)*86400000));
+  const periodStart = days && dateKey(now - (days-1)*86400000);
+  const runs = (product?.runs || []).filter(run => !periodStart || dateKey(run.date) >= periodStart)
+    .sort((a,b) => new Date(b.date) - new Date(a.date));
+  const statuses = [NORMAL, DEFECT, REVIEW];
+  const dailyTypes = new Map();
+  const labelFor = defectLabelFor(product);
+  const knownTypes = new Set(product?.types || []);
+  const counts = new Map(), typeCounts = new Map(), daily = new Map(), latest = [];
+  let size=0;
+  for(const r of runs) {
+    const key=dateKey(r.date);
+    if(!daily.has(key)) daily.set(key,[0,0,0]);
+    if(!dailyTypes.has(key)) dailyTypes.set(key,new Map());
+    r.records.forEach((rec,i)=>{
+      const status=resolvedStatus(rec);
+      size++; counts.set(status,(counts.get(status)||0)+1);
+      const idx=statuses.indexOf(status);
+      if(idx>=0) daily.get(key)[idx]++;
+      if(status===DEFECT) for(const label of displayedTypes(rec, labelFor)) {
+        knownTypes.add(label);
+        typeCounts.set(label,(typeCounts.get(label)||0)+1);
+        const countsOnDate = dailyTypes.get(key);
+        countsOnDate.set(label,(countsOnDate.get(label)||0)+1);
+      }
+      if(latest.length<5 && (!resultFilter||resultFilter===status)) latest.push({r,rec,i});
+    });
+  }
+  const kpis=container("kpis");
+  const labels=["총 검사 이미지","정상 판정","불량 판정","재검토 필요","검사 이력"];
+  [size,...[NORMAL,DEFECT,REVIEW].map(s=>counts.get(s)||0),runs.length].forEach((n,i)=>{
+    const card=container("kpi",element("span",labels[i]),element("strong",n.toLocaleString()),element("small",i===4?"회":i===0?"장":(size?(100*n/size).toFixed(1):"0")+"%"));
+    card.style.setProperty("--tone",["#205bd7",...statusColors,"#7556ae"][i]);kpis.append(card);
+  });
+  const recent=panel("최근 검사 결과"), dist=panel("불량 유형별 분포"), trend=panel("최근 7일 검사 추이"), log=panel("최근 검사 이력");
+  const defectTrend = panel("최근 7일 불량 유형별 추이");
+  const typeColors = new Map([...knownTypes].map((label,index) => [label,palette[index%palette.length]]));
+  const filter=selectInput("recent-status",[{label:"전체 판정",value:""},NORMAL,DEFECT,REVIEW],resultFilter);
+  filter.setAttribute("aria-label","최근 결과 판정");filter.onchange=()=>{resultFilter=filter.value;render();};
+  recent.append(container("row",recent.firstChild,container("tools",filter)));
+  function inspectRun(run, index) {
+    const record = run.records[index];
+    currentId = product.id;
+    selectedRun = run.id;
+    historyQuery = "";
+    currentTab = page = record && pendingReview(record) ? "관리자 검토" : "결과 분석";
+    render();
+    if (record) openRecord(product, run, index, currentTab === "관리자 검토");
+  }
+  const cards=container("recent");
+  for(const {r,rec,i} of latest) {
+    const b=button("",()=>inspectRun(r,i)); b.className="sample";
+    b.append(element("span",resolvedStatus(rec),{class:"tag"}),recordImage(rec,true),element("strong",rec.name),element("small",product.name));
+    cards.append(b);
+  }
+  recent.append(latest.length?cards:element("p","표시할 검사 이미지가 없습니다.",{class:"blank"}));
+  const entries=[...typeCounts].sort((a,b)=>b[1]-a[1]);
+  const total=entries.reduce((a,b)=>a+b[1],0), stops=[], legend=element("ul",undefined,{class:"legend"});
+  let pos=0;
+  entries.forEach(([name,n])=>{const c=typeColors.get(name);stops.push(c+" "+pos+"% "+(pos+=100*n/total)+"%");
+    const li=element("li");li.append(dot(c),document.createTextNode(name+" · "+n+"건"));legend.append(li);});
+  const ring=container("ring",element("b",total.toLocaleString()));if(total)ring.style.background="conic-gradient("+stops.join(",")+")";
+  dist.append(container("dist",ring,total?legend:element("small","확정된 불량 유형이 없습니다.")),element("small","한 이미지의 복수 유형은 각각 1건으로 집계합니다."));
+  renderTrend(trend, week, statuses.map((label,index) => ({
+    label, color:statusColors[index], counts:week.map(date => daily.get(date)?.[index] || 0)
+  })));
+  renderTrend(defectTrend, week, [...knownTypes].map(label => ({
+    label, color:typeColors.get(label), counts:week.map(date => dailyTypes.get(date)?.get(label) || 0)
+  })));
+  if(runs.length)log.append(table(["제품","검사 이름","이미지"],runs.slice(0,5).map(run=>
+    [product.name,button(runName(run),()=>inspectRun(run)),run.records.length+"장"])));
+  else log.append(element("p","검사를 완료하면 이곳에 기록됩니다.",{class:"blank"}));
+  app.append(kpis,container("dash-grid",recent,dist,container("trend-stack",trend,defectTrend),log));
+}
+
+function renderTrend(host, dates, series) {
+  if (!series.length) {
+    host.append(element("p","등록된 불량 유형이 없습니다."));
+    return;
+  }
+  const graph = document.createElementNS("http://www.w3.org/2000/svg","svg");
+  graph.setAttribute("viewBox","0 0 440 130");
+  graph.setAttribute("class","trend");
+  graph.setAttribute("role","img");
+  graph.setAttribute("aria-label", host.firstElementChild.textContent + " 건수");
+  const peak = Math.max(1, ...series.flatMap(item => item.counts));
+  const step = Math.ceil(peak/4);
+  const max = step * Math.ceil(peak/step);
+  const x = index => 34 + 65 * index;
+  const y = value => 106 - 94 * value / max;
+  function shape(tag, attributes, label) {
+    const node = document.createElementNS(graph.namespaceURI,tag);
+    for (const [name,value] of Object.entries(attributes)) node.setAttribute(name,value);
+    if (label !== undefined) node.textContent = label;
+    return node;
+  }
+  for (let tick=0; tick<=max; tick+=step) {
+    graph.append(shape("line",{x1:34,x2:424,y1:y(tick),y2:y(tick),class:"trend-guide"}),
+      shape("text",{x:28,y:y(tick)+4,"text-anchor":"end",class:"trend-label"},tick));
+  }
+  dates.forEach((date,index) => graph.append(shape("text",{
+    x:x(index),y:125,"text-anchor":"middle",class:"trend-label"
+  },date.slice(5))));
+  const legend = container("trend-legend");
+  for (const {label,color,counts} of series) {
+    graph.append(shape("polyline",{
+      points:counts.map((count,index) => x(index)+","+y(count)).join(" "),
+      stroke:color,fill:"none","stroke-width":2.5
+    }));
+    counts.forEach((count,index) => {
+      const point = shape("circle",{cx:x(index),cy:y(count),r:3,fill:color});
+      point.append(shape("title",{},dates[index]+" · "+label+" "+count+"건"));
+      graph.append(point);
+    });
+    const key = element("span",undefined,{class:"key"});
+    key.append(dot(color),document.createTextNode(label));
+    legend.append(key);
+  }
+  host.append(legend,graph);
+}
+function dot(color){const d=element("i",undefined,{class:"dot"});d.style.background=color;return d;}
+let pendingRefresh=false;
+async function syncWorkspace(manual=false) {
+  if (refreshing || busy) return;
+  refreshing=true;
+  try {
+    const [revisions, session, worker]=await Promise.all([
+      api("/api/revisions"), api("/api/session"),
+      api("/health").catch(()=>({compute:false,engine:""}))
+    ]);
+    const changed=!connected||compute!==worker.compute||activeEngine!==worker.engine||editor!==session.editor;
+    const editorChanged=editor!==session.editor;
+    const engineChanged=activeEngine!==(worker.engine||"");
+    pendingRefresh ||= changed || hasNewRevisions(revisions);
+    connected=true; compute=worker.compute; activeEngine=worker.engine||""; editor=session.editor;
+    if(manual || editorChanged || canRefresh() && pendingRefresh) {
+      products=await api("/api/products");
+      pendingRefresh=false;
+      render();
+    } else if (changed) {
+      // A worker going offline must disable requests even during form edits.
+      for (const control of document.querySelectorAll("[data-compute-action]")) {
+        if(!compute || engineChanged) control.disabled=true;
+      }
+      shell();
+    }
+    byId("workspace-status").title="";
+  } catch(error) {
+    const wasConnected=connected;
+    connected=compute=editor=false;
+    if(wasConnected||manual) render();
+    byId("workspace-status").title=error.message;
+    if(manual) taskStatus("error","공동 작업공간 연결 오류",error.message);
+  } finally {refreshing=false;}
+}
+byId("login-toggle").onclick=async()=>{
+  if(!editor){byId("login-error").textContent="";byId("login-dialog").showModal();return;}
+  try {await api("/api/logout",{method:"POST"});editor=false;render();}
+  catch(error){taskStatus("error","로그아웃 오류",error.message);}
+};
+byId("login-form").onsubmit=async e=>{
+  e.preventDefault();
+  const password=byId("editor-password");
+  try {
+    await api("/api/login",{method:"POST",data:{email:byId("editor-email").value.trim(),password:password.value}});
+    editor=true;byId("login-dialog").close();render();
+  } catch(error){byId("login-error").textContent=error.message;}
+  finally{password.value="";}
+};
+render();syncWorkspace(true);
+setInterval(()=>syncWorkspace(),4000);
+window.addEventListener("focus",()=>syncWorkspace());
+
+</script>
 </body>
 </html>

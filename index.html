@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>비전 검사 작업대</title>
+<title>CEO-AOI | AI 기반 반도체 패키지 외관검사</title>
+<meta name="description" content="CEO-AOI · Automated Visual Defect Detection System · AI 기반 반도체 패키지 외관검사">
 <style>
 :root{color-scheme:light;--ink:#192b38;--muted:#465d6f;--line:#d7e2e9;--accent:#145f77;--soft:#e9f5f7;--bg:#f4f7fa;--danger:#9c392c;--green:#246540}
 *{box-sizing:border-box}
@@ -144,9 +145,73 @@ main{margin:0 0 0 204px;max-width:none;padding:32px clamp(16px,2.5vw,48px)}h1{fo
 @media(max-width:600px){.record-navigation{flex-wrap:wrap}.review-choice-group{display:grid;grid-template-columns:1fr 1fr}.review-choice{font-size:14px;padding:9px}.review-status{width:100%}.history-title-label{width:100%}}
 
 </style>
+<style id="ceo-aoi-design">
+/* CEO-AOI: horizontal workspace, green inspection states, image-first results. */
+:root{--accent:#147447;--ink:#16273d;--muted:#667387;--line:#dce3eb;--bg:#f5f7fa;--soft:#edf7f0;--green:#147447}
+body{font:16px/1.6 "Pretendard","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.rail{position:sticky;inset:auto;top:0;width:100%;display:block;background:#fff;color:var(--ink);padding:0;z-index:5;border-bottom:1px solid var(--line);box-shadow:0 3px 14px #16273d06}
+.ceo-brandbar{max-width:1800px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:18px clamp(20px,3vw,48px)}
+.brand{display:flex;align-items:center;gap:14px;padding:0;border:0;letter-spacing:0;min-width:0}
+.brand .brand-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;background:#e9f5ee;border:1px solid #bcdac9;border-radius:11px;color:#147447;font-size:24px;line-height:1}
+.brand strong{font-size:26px;letter-spacing:-1px;line-height:1.1;color:#142e4a;white-space:nowrap}.brand-copy{display:flex;align-items:center;gap:18px;min-width:0}
+.brand span.brand-tagline{border-left:1px solid #cbd6e0;padding-left:18px;color:#526173;display:block;font-size:13px;letter-spacing:.025em;font-style:normal}
+.brand-tagline small{display:block;font-size:12px;color:#7c8795;letter-spacing:0;margin-top:2px}
+.system{margin:0;padding:0;border:0;display:flex;align-items:center;gap:14px;min-width:0}.system small{color:#68778a;font-size:12px;max-width:220px}.system .btn{background:#fff;color:#263b50;border-color:#d6e0e8;white-space:nowrap;font-size:14px;margin:0}
+.ceo-navline{background:#fff;border-top:1px solid #edf1f5}.rail nav{max-width:1800px;margin:0 auto;padding:0 clamp(20px,3vw,48px);display:flex;gap:10px;border:0;overflow-x:auto;scrollbar-width:thin}
+.rail nav button{position:relative;border:0;border-radius:0;background:transparent;color:#657286;padding:13px 24px;font-size:15px;font-weight:650;white-space:nowrap;text-align:center}
+.rail nav button:hover{background:#f5f8f6;color:#176c47}.rail nav button[aria-current=page]{background:#eef7f1;color:#12623d;box-shadow:inset 0 -3px #17774b}
+main{margin:0 auto;max-width:1800px;padding:25px clamp(20px,3vw,48px) 64px}
+h1{font-size:clamp(23px,2.1vw,32px);letter-spacing:-.04em}h2{font-size:18px;line-height:1.45}h3{font-size:16px}
+.page-head{margin:20px 0}.page-head p{font-size:14px;margin-top:6px}.back{margin-bottom:14px}.back .tools{gap:12px}.back .tools select{max-width:320px}.tools select{font-size:14px}
+.workspace-context{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr) auto;align-items:center;gap:22px;padding:4px 0 18px;border-bottom:1px solid #dfe5eb;margin-bottom:0}.workspace-product-select{display:flex;align-items:center;gap:10px;min-width:0}.workspace-product-select>span{font-size:14px;font-weight:650;white-space:nowrap}.workspace-product-select select{width:100%;min-width:0}.workspace-product-heading{border-left:1px solid #d9e2e8;padding-left:22px;min-width:0}.workspace-product-heading h1{font-size:18px;line-height:1.4;overflow-wrap:anywhere}.workspace-product-heading p{font-size:12px;margin-top:3px}.workspace-product-heading .btn{min-height:30px;padding:4px 9px;font-size:12px}.workspace-product-heading form{margin-top:12px}.workspace-product-heading .actions{gap:10px}.workspace-tools{gap:8px;flex-wrap:wrap;justify-content:flex-end}.workspace-tools .btn{font-size:13px}
+.btn{border-radius:7px;font-size:14px;min-height:38px;padding:8px 13px;border-color:#d4dde6;box-shadow:none}.btn.primary{background:#147447;border-color:#147447;color:#fff}.btn.primary:hover{background:#0d6038}.btn.danger{color:#a63643;background:#fff7f7;border-color:#eed0d4}
+input,select,textarea{border:1px solid #cfd9e3;border-radius:7px;background:#fff;color:var(--ink);font-size:14px}input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid #8fbea5;outline-offset:2px}
+.panel{border:1px solid #d9e2ea;border-radius:11px;padding:20px;background:#fff;box-shadow:0 2px 6px #172b4103;margin-bottom:18px}
+.panel>h2{margin-bottom:14px}.panel p{font-size:14px}.pill{background:#eaf3ee;color:#2c6550;border-radius:6px;font-size:12px}
+.workflow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;list-style:none;margin:18px 0 20px;padding:0}
+.workflow li{display:flex;align-items:center;gap:10px;position:relative;color:#8791a0;font-weight:650;font-size:15px;padding:11px 14px;border:1px solid #e1e7ec;border-radius:8px;background:#f9fafb}
+.workflow li:not(:last-child)::after{content:"";position:absolute;width:25px;height:2px;background:#d8e1e8;right:-25px;top:50%}
+.step-mark{display:grid;place-items:center;width:25px;height:25px;border:1px solid #cdd6e0;border-radius:50%;font-size:13px;background:#fff;flex:none}
+.workflow li.done{color:#16613f;background:#eff8f2;border-color:#c7dfd0}.workflow li.done .step-mark{background:#187b48;color:#fff;border-color:#187b48}.workflow li.active{color:#173950;border-color:#8ca79c;box-shadow:0 0 0 1px #c4dace}.workflow li.active .step-mark{background:#163c37;color:#fff;border-color:#163c37}
+.analysis-overview{padding:20px 22px;margin-bottom:20px}.analysis-overview>h2{font-size:14px;color:#6b7788;font-weight:600;margin-bottom:16px}
+@media(min-width:1100px){.analysis-overview{display:grid;grid-template-columns:minmax(340px,.85fr) minmax(0,1.5fr);column-gap:24px;row-gap:6px;padding:16px 20px}.analysis-overview>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);margin:0}.analysis-context{grid-column:1/-1}.analysis-overview .analysis-context .history-controls{margin-bottom:12px}.analysis-overview>.history-title{grid-column:1;grid-row:2;margin:0;align-self:end}.analysis-overview .history-title-label{gap:8px}.analysis-overview .history-title-label h3{font-size:20px}.analysis-overview .history-title .btn{font-size:12px;padding:5px 8px;min-height:32px}.analysis-overview>.model-profile{grid-column:1;grid-row:3;margin:3px 0 8px;font-size:12px}.analysis-overview>.result-metrics{grid-column:2;grid-row:2/4;align-self:center;margin:0;gap:8px}.analysis-overview .result-metric{padding:12px 13px}.analysis-overview .result-metric strong{font-size:28px}.analysis-overview .result-metric span{font-size:13px}.analysis-overview>.history-title+form:not([hidden]){grid-column:1/-1;grid-row:4}}
+.analysis-context .history-controls{display:grid;grid-template-columns:minmax(200px,.75fr) auto minmax(260px,1.6fr);align-items:end;gap:12px;margin:0 0 20px}
+.analysis-context .history-controls>.search-field{margin:0}.analysis-context .history-controls>label{align-self:center;font-size:14px;white-space:nowrap;margin:22px 0 0}.analysis-context .history-controls>select{width:100%;margin:0;min-height:41px}.analysis-context .history-controls>small{grid-column:3;font-size:12px;margin-top:-7px}
+.history-title{margin:14px 0 8px}.history-title-label{gap:14px}.history-title-label h3{font-size:22px;letter-spacing:-.025em}.review-status{border-radius:7px;padding:6px 10px;font-size:13px}.review-status span{font-size:12px}
+.review-status.complete{background:#eaf6ed;border-color:#b9d7c1;color:#17663c}.review-status.pending{background:#fff8e8;border-color:#ead7ad;color:#876013}.model-profile{color:#788494;margin:0 0 18px}
+.result-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-top:18px}.result-metric{border:1px solid transparent;border-radius:8px;padding:14px 18px;background:#f1f4f8}.result-metric span{font-size:14px;display:block;color:#526173}.result-metric strong{display:block;font-size:30px;line-height:1.45;font-variant-numeric:tabular-nums;font-weight:750}.result-metric.normal{background:#eaf6ee;color:#135c36}.result-metric.defect{background:#fbeced;color:#9c3442}.result-metric.waiting{background:#fff7e8;color:#946115}.result-metric.error{background:#f2f4f7;color:#637086}
+.analysis-workspace{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;align-items:start}.analysis-sidebar{min-width:0;display:grid;gap:16px}.analysis-sidebar .panel{margin:0;padding:17px}.analysis-sidebar h2{font-size:16px}.analysis-sidebar .review-status{width:100%;gap:3px;display:flex;flex-direction:column;align-items:flex-start;margin:0 0 12px}.analysis-sidebar .review-status span{font-size:12px}
+.inspection-history-list{display:grid;max-height:245px;overflow:auto;gap:4px}.history-item{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;border:1px solid transparent;border-radius:7px;background:#fff;text-align:left;padding:10px;color:#516173;font:inherit}.history-item[aria-pressed=true]{background:#edf7ef;border-color:#c8dfce;color:#175d38}.history-item:hover{background:#f5f8f6}.history-item-main{min-width:0}.history-item-main strong{font-size:13px;display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}.history-item-main small{display:block;font-size:11px;margin-top:2px;color:#83908d}.history-count{font-size:12px;white-space:nowrap}
+.review-summary-counts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.review-summary-count{padding:10px 13px;border-radius:7px;background:#f2f5f7}.review-summary-count.normal{background:#edf7f0;color:#1b6841}.review-summary-count.defect{background:#fbf0f0;color:#9d3e48}.review-summary-count span{display:block;font-size:12px}.review-summary-count strong{font-size:24px;line-height:1.4}
+.analysis-sidebar .bar-row{grid-template-columns:minmax(60px,92px) 1fr 29px;gap:8px;font-size:13px}.analysis-sidebar .bar-track{height:8px;background:#e5eaf0}.analysis-sidebar .bar-track span{background:#21834e}.analysis-sidebar .bar-row strong{font-size:12px}.analysis-sidebar .table-wrap{margin-top:5px}.analysis-sidebar th,.analysis-sidebar td{font-size:12px;padding:7px 4px}.analysis-sidebar small{font-size:12px;color:#7a8795}
+.analysis-results{min-width:0;margin:0;padding:0;overflow:hidden}.result-panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;border-bottom:1px solid #e1e7ed}.result-panel-heading{color:#17623e;border-bottom:3px solid #1b7a46;font-size:18px;padding-bottom:10px;margin-bottom:-17px;align-self:stretch;display:flex;align-items:center}.result-toolbar{display:flex;align-items:center;gap:18px}.raw-toggle{display:flex;align-items:center;gap:9px;position:relative;font-size:13px;white-space:nowrap;margin:0;cursor:pointer}.raw-toggle input{position:absolute;opacity:0;width:1px;height:1px}.switch-track{width:35px;height:20px;background:#a6aeb7;border-radius:20px;position:relative}.switch-track::after{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003}.raw-toggle input:checked+.switch-track{background:#1c7f4b}.raw-toggle input:checked+.switch-track::after{left:17px}.raw-toggle input:focus-visible+.switch-track{outline:3px solid #8fbea5;outline-offset:3px}
+.view-mode-controls{display:flex;gap:4px}.view-mode{padding:5px 10px;font-size:12px;min-height:31px}.view-mode[aria-pressed=true]{background:#e8f5ec;border-color:#83b495;color:#17643f}
+.result-status-filters{display:flex;gap:8px;flex-wrap:wrap;padding:18px 20px 12px}.status-filter{padding:7px 13px;font-size:13px;min-height:35px}.status-filter[aria-pressed=true]{border-color:#25824b;background:#edf8ee;color:#166139;font-weight:700}
+.analysis-results>.search-field{padding:0 20px;margin:0 0 8px}.analysis-results>.search-field label{font-size:13px;margin-bottom:5px}.analysis-results>.search-field input{width:100%;min-height:38px}.result-view-note{padding:0 20px;font-size:12px!important;color:#8a96a4;margin-bottom:14px}
+.result-items{padding:0 16px 18px}.result-image-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.result-card{display:grid;grid-template-columns:90px minmax(0,1fr);gap:11px;padding:11px;border:1px solid #dfe6ed;background:#fff;border-radius:8px;text-align:left;color:var(--ink);font:inherit;min-height:146px;transition:border-color .15s,box-shadow .15s}.result-card:hover{border-color:#7da88b;box-shadow:0 3px 10px #123c2010}.result-card-image{background:#f0f3f5;border:1px solid #e1e7eb;display:grid;place-items:center;border-radius:6px;overflow:hidden;min-width:0;min-height:110px;align-self:stretch}.result-card-image .review-image{width:100%;height:110px;object-fit:contain}.result-card-image .placeholder{padding:6px;min-height:100px;font-size:11px;text-align:center;background:transparent}.result-card-image .placeholder small{font-size:11px;color:#8b95a1}
+.result-card-meta{min-width:0}.result-card-meta>strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;line-height:1.3;margin-bottom:7px}.decision-badge{display:inline-block;font-size:12px;font-weight:700;border-radius:20px;padding:2px 9px;margin-bottom:7px;line-height:1.6;background:#edf0f5;color:#58687b}.decision-badge.normal{background:#def2e5;color:#176437}.decision-badge.defect{background:#fbe0e3;color:#a83242}.decision-badge.waiting{background:#fff0cb;color:#8a6018}.decision-badge.error{background:#e6e8ed;color:#546276}.decision-line{display:flex;justify-content:space-between;gap:5px;font-size:12px;line-height:1.8;color:#738090}.decision-line b{font-weight:600;color:#45556a;font-size:12px}.result-card-types{display:block;font-size:12px;color:#3e5949;line-height:1.5;margin-top:4px;overflow-wrap:anywhere}.result-card-reason{display:block;font-size:11px;color:#8c98a5;line-height:1.4;margin-top:4px}
+.result-footer{padding:14px 18px;border-top:1px solid #e2e8ee;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.pagination-group{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.result-count{font-size:12px!important;color:#6d7c8e}.result-pagination{display:flex;gap:4px;align-items:center}.result-pagination .btn{font-size:12px;padding:5px 9px;min-height:32px}.result-pagination [aria-current=page]{background:#197447;color:#fff;border-color:#197447}.result-footer>.btn{font-size:13px}.empty-state{padding:45px 20px;text-align:center;background:#f8fafb;border-radius:8px;color:#8794a2}
+.kpis{gap:14px;margin:22px 0}.kpi{border-top:0;border-left:3px solid var(--tone);border-radius:8px;padding:18px}.kpi strong{font-size:32px}.kpi span{font-size:14px}.dash-grid{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px}.dash-grid .recent{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.dash-grid .sample{padding:10px}.sample .tag{font-size:12px}
+.review-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}.review-grid .sample{padding:12px;border-radius:9px;background:#fff}.review-grid .sample strong{font-size:14px}.review-grid .sample .placeholder,.review-grid .sample .review-image{height:145px}
+#record-dialog{width:min(1100px,94vw);max-height:92vh;padding:24px;border:1px solid #d7e1e8;border-radius:13px;overflow-y:auto}#record-dialog::backdrop{background:#142333a8}#record-dialog h2{font-size:20px}.record-navigation{justify-content:center;margin:12px 0}.record-navigation span{font-size:13px}
+.record-media{position:relative;display:grid;place-items:center;padding:16px 64px;background:#eef2f5;border:1px solid #e0e6ec;border-radius:9px;min-height:220px;margin-bottom:14px}.record-image-content{width:100%;min-width:0;display:grid;place-items:center}.record-media .review-image{display:block;width:auto;max-width:100%;max-height:54vh;object-fit:contain;margin:0}.record-media .placeholder{margin:0!important;min-height:180px!important;background:transparent!important;width:100%;text-align:center;display:grid;place-items:center}.record-media .image-arrow{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:60px;min-height:44px;border-radius:9px;background:#fffffff0;border:1px solid #c8d4df;box-shadow:0 3px 10px #162b4010;display:grid;place-items:center;font-size:40px;line-height:1;padding:0;color:#28475a}.record-media .image-arrow:hover{color:#147447;border-color:#72a88a;background:#fff}.record-media .image-arrow:disabled{opacity:.28;box-shadow:none;background:#f9fbfc}.image-arrow.previous{left:10px}.image-arrow.next{right:10px}#record-dialog-body>p{font-size:14px}#record-dialog-body>small{display:block;font-size:12px;margin-bottom:16px}
+.review-choice-group{gap:10px}.review-choice{font-size:14px;min-height:42px}.review-choice[aria-pressed=true].normal-choice{background:#e7f5eb}.review-choice[aria-pressed=true].defect-choice{background:#fff0f1}
+@media(min-width:1650px){.analysis-workspace{grid-template-columns:340px minmax(0,1fr)}.result-card{grid-template-columns:110px minmax(0,1fr)}.result-card-image .review-image{height:130px}.result-card-meta>strong{font-size:14px}.decision-line,.decision-line b{font-size:12px}}
+@media(max-width:1320px){.brand span.brand-tagline{font-size:11px}.brand-tagline small{font-size:11px}.system small{display:none}.result-image-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.analysis-workspace{grid-template-columns:275px minmax(0,1fr)}.result-card{grid-template-columns:90px minmax(0,1fr)}}
+@media(max-width:1000px){.workspace-context{grid-template-columns:1fr 1fr;gap:12px}.workspace-tools{grid-column:1/-1;justify-content:flex-start}.brand-copy{display:block}.brand span.brand-tagline{border:0;padding:4px 0 0;font-size:10px}.brand-tagline small{display:none}.rail nav button{padding:12px 18px}.analysis-workspace{grid-template-columns:235px minmax(0,1fr);gap:14px}.result-card{grid-template-columns:1fr}.result-card-image{min-height:120px}.result-card-image .review-image{height:120px}.analysis-context .history-controls{grid-template-columns:1fr}.analysis-context .history-controls>small{grid-column:1}.analysis-context .history-controls>label{display:none}.analysis-context .history-controls>.search-field{max-width:none}.result-toolbar{gap:8px}.view-mode{font-size:11px;padding:5px 7px}.analysis-sidebar .bar-row{grid-template-columns:70px 1fr 27px}}
+@media(max-width:760px){.ceo-brandbar{padding:13px 16px;gap:10px}.brand{gap:9px}.brand-icon{width:34px;height:34px;font-size:20px}.brand strong{font-size:22px}.brand span.brand-tagline{font-size:9px;letter-spacing:0}.system .btn{font-size:12px;padding:7px 9px}.rail nav{padding:0 10px;gap:0}.rail nav button{padding:11px 14px;font-size:13px}main{padding:18px 14px 40px}.workflow{gap:8px;margin:20px 0}.workflow li{padding:9px 7px;gap:5px;font-size:12px}.workflow li:not(:last-child)::after{width:9px;right:-9px}.step-mark{width:21px;height:21px;font-size:11px}.analysis-workspace{grid-template-columns:1fr}.analysis-sidebar{grid-template-columns:1fr 1fr}.analysis-sidebar .panel{padding:14px}.analysis-sidebar .panel:first-child{grid-column:1/-1}.inspection-history-list{max-height:150px}.analysis-sidebar .panel:last-child{grid-column:1/-1}.result-metrics{gap:7px;grid-template-columns:repeat(3,1fr)}.result-metric{padding:10px 12px}.result-metric strong{font-size:25px}.result-metric span{font-size:12px}.analysis-overview{padding:16px}.history-title-label h3{font-size:19px}.review-status{width:auto}.result-card{grid-template-columns:85px minmax(0,1fr)}.result-panel-header{padding:14px;flex-wrap:wrap}.result-status-filters{padding:14px;gap:5px}.status-filter{font-size:12px;padding:6px 8px}.result-panel-heading{margin-bottom:0;padding-bottom:0;border:0}.result-footer{padding:12px}.result-pagination .btn{padding:4px 7px}.result-footer>.btn{width:100%}.dash-grid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}.page-head{gap:10px}.review-grid{grid-template-columns:repeat(auto-fill,minmax(135px,1fr))}}
+@media(max-width:500px){.brand span.brand-tagline{max-width:185px;font-size:8px}.system .btn{font-size:11px}.brand strong{font-size:20px}.brand-icon{display:none}.workflow li{flex-direction:column;gap:4px;font-size:11px}.workflow .step-mark{width:22px;height:22px}.analysis-sidebar{grid-template-columns:1fr}.analysis-sidebar .panel{grid-column:1!important}.result-image-grid{grid-template-columns:1fr}.result-card{grid-template-columns:105px minmax(0,1fr);min-height:140px}.result-card-image .review-image{height:115px}.result-card-meta>strong{font-size:14px}.decision-line,.decision-line b{font-size:12px}.result-card-types{font-size:12px}.raw-toggle{font-size:12px}.record-media{padding:12px 43px;min-height:180px}.record-media .image-arrow{width:32px;height:48px;font-size:30px}.image-arrow.previous{left:5px}.image-arrow.next{right:5px}#record-dialog{padding:17px;width:96vw}.record-media .placeholder{min-height:140px!important}.review-choice-group{grid-template-columns:1fr 1fr}}
+
+</style>
 </head>
 <body>
-<aside class="rail"><div class="brand"><strong>AI VISION</strong><span>외관 품질검사 시스템</span></div><nav id="rail-nav" aria-label="전체 메뉴"></nav><div class="system"><small id="workspace-status"></small><button class="btn" id="login-toggle">편집자 로그인</button></div></aside>
+<header class="rail ceo-header">
+  <div class="ceo-brandbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/></svg></span><div class="brand-copy"><strong>CEO-AOI</strong><span class="brand-tagline">Automated Visual Defect Detection System<small>AI 기반 반도체 패키지 외관검사</small></span></div></div>
+    <div class="system"><small id="workspace-status" role="status"></small><button class="btn" id="login-toggle">편집자 로그인</button></div>
+  </div>
+  <div class="ceo-navline"><nav id="rail-nav" aria-label="전체 메뉴"></nav></div>
+</header>
 <dialog id="login-dialog"><form id="login-form"><h2>편집자 로그인</h2><label for="editor-email">이메일</label><input type="email" id="editor-email" autocomplete="username" required><label for="editor-password">비밀번호</label><input type="password" id="editor-password" autocomplete="current-password" required><p id="login-error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">로그인</button><button type="button" class="btn" onclick="this.closest('dialog').close()">닫기</button></div></form></dialog>
 <main>
 
@@ -814,17 +879,19 @@ function renderHome() {
 function renderProduct(product) {
   const model = product.model;
   const back = button("제품 목록", () => openPage("제품 관리"));
-  app.append(container("row back",container("tools",back,chooseProduct()),refreshButton()), container("page-head",
-    productHeading(product),
-    element("span", product.requiresRetraining ? "재학습 필요"
-      : model ? (usableModel(product) ? "모델 v" : "이전 모델 v") + model.version
-        : "학습 전", {class:"pill"})));
+  const heading = productHeading(product);
+  heading.classList.add("workspace-product-heading");
+  const modelState = element("span", product.requiresRetraining ? "재학습 필요"
+    : model ? (usableModel(product) ? "모델 v" : "이전 모델 v") + model.version : "학습 전", {class:"pill"});
+  app.append(container("workspace-context",container("workspace-product-select",element("span","제품"),chooseProduct()),
+    heading,container("tools workspace-tools",modelState,back,refreshButton())));
   const renderTab = {
     "학습":() => renderTraining(product),
     "검사":() => renderInspection(product),
     "관리자 검토":() => renderReview(product),
     "결과 분석":() => renderAnalysis(product)
   };
+  renderWorkflow(product);
   renderTab[currentTab]();
 }
 
@@ -1300,11 +1367,18 @@ function openRecord(product, run, index, allowReview = false) {
   previous.dataset.recordNav = "previous";
   next.dataset.recordNav = "next";
   const counter = element("span", (position + 1) + " / " + indices.length + (reviewOnly ? " · 검토 대기" : " · 전체 이미지"), {"aria-live":"polite"});
-  const navigation = container("record-navigation", previous, counter, next);
+  previous.textContent = "‹";
+  next.textContent = "›";
+  previous.className = "btn image-arrow previous";
+  next.className = "btn image-arrow next";
+  previous.setAttribute("aria-label", "이전 이미지"); previous.title = "이전 이미지 (←)";
+  next.setAttribute("aria-label", "다음 이미지"); next.title = "다음 이미지 (→)";
+  const navigation = container("record-navigation", counter);
+  const media = container("record-media", previous, container("record-image-content", recordImage(record)), next);
   const types = displayedTypes(record, defectLabelFor(product));
   const summary = ["1차 " + record.initial, "AI 원본 " + record.status, "최종 결과 " + resolvedStatus(record), ...types, record.reason];
-  body.replaceChildren(navigation, recordImage(record), element("p", summary.filter(Boolean).join(" · ")));
-  body.append(element("small", "이전·다음 버튼 또는 키보드 좌우 방향키로 이동합니다."));
+  body.replaceChildren(navigation, media, element("p", summary.filter(Boolean).join(" · ")));
+  body.append(element("small", "이미지 양옆 화살표 또는 키보드 좌우 방향키로 이동합니다."));
   if (reviewOnly && editor && connected) renderReviewForm(body, product, run, record, index);
   else if (record.final) body.append(element("p", "관리자 검토 완료 · 확정 결과가 결과 분석에 반영되었습니다."));
   if (!dialog.open) dialog.showModal();
@@ -1421,74 +1495,215 @@ function renderBars(host, entries, scale) {
   }
 }
 
-function renderAnalysis(product) {
-  const section = panel("검사 결과");
-  const types = panel("불량 유형별 발생 건수");
-  const reviews = panel("관리자 검토 결과");
-  const detail = panel("이미지별 판정");
-  app.append(section);
+const analysisState = {key:"", raw:false, layout:"grid", status:"", query:"", page:1};
+
+function analysisDecision(record, raw = false) {
+  return {status:raw ? record.status : resolvedStatus(record), types:raw ? (record.types || []) : resolvedTypes(record)};
+}
+
+function analysisRecords(run, raw, query = "", status = "", labelFor = value => value) {
+  return run.records.map((record,index) => ({record,index})).filter(({record}) => {
+    const decision = analysisDecision(record, raw);
+    return (!status || decision.status === status) && matchesQuery(query, record.name, record.initial,
+      decision.status, ...decision.types.map(labelFor), ...decision.types, record.reason);
+  });
+}
+
+function statusClass(status) {
+  return status === NORMAL ? "normal" : status === DEFECT ? "defect" : status === REVIEW ? "waiting" : "error";
+}
+
+function inspectionCSV(product, run) {
+  const labelFor = defectLabelFor(product);
+  const safe = value => {
+    let text = String(value ?? "");
+    if (/^[\s]*[=+@-]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  };
+  const rows = [["제품", "검사 이력", "모델 버전", "검사 일시", "이미지", "1차 판정", "AI 원본 판정", "AI 불량 유형", "최종 판정", "최종 불량 유형", "관리자 검토", "검토 사유"]];
+  for (const record of run.records) rows.push([product.name, runName(run), run.version, run.date,
+    record.name, record.initial, record.status, (record.types || []).map(labelFor).join(" / "),
+    resolvedStatus(record), displayedTypes(record,labelFor).join(" / "),
+    record.status === REVIEW ? pendingReview(record) ? "대기" : "완료" : "대상 없음", record.reason]);
+  return "\ufeff" + rows.map(row => row.map(safe).join(",")).join("\r\n");
+}
+
+function downloadInspection(product, run) {
+  const url = URL.createObjectURL(new Blob([inspectionCSV(product,run)], {type:"text/csv;charset=utf-8"}));
+  const link = element("a", undefined, {href:url, download:(runName(run).replace(/[\\/:*?"<>|]/g,"_") || "검사결과") + ".csv"});
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function renderWorkflow(product) {
   const run = history(product);
+  const hasRun = Boolean(run?.records?.length);
+  const summary = run ? reviewSummary(run) : null;
+  const labels = ["이미지 등록", "AI 검사", "관리자 검토", "결과 확정"];
+  const completed = [Boolean(product.data?.length || product.model || hasRun),hasRun,
+    hasRun && !summary.pending,hasRun && !summary.pending];
+  let active = currentTab === "학습" ? 0 : currentTab === "검사" ? 1 : currentTab === "관리자 검토" ? 2 : 3;
+  if (hasRun && summary.pending && currentTab === "결과 분석") active = 2;
+  const flow = element("ol", undefined, {class:"workflow", "aria-label":"검사 작업 단계"});
+  labels.forEach((label,index) => {
+    const item = element("li", undefined, {class:completed[index] ? "done" : active === index ? "active" : ""});
+    const mark = element("span", completed[index] ? "✓" : String(index+1), {class:"step-mark", "aria-hidden":"true"});
+    item.append(mark, element("span", label));
+    if (active === index) item.setAttribute("aria-current","step");
+    flow.append(item);
+  });
+  app.append(flow);
+}
+
+function renderAnalysis(product) {
+  const run = history(product);
+  const section = panel("검사 결과");
+  section.classList.add("analysis-overview");
+  app.append(section);
   if (!run) {
-    section.append(element("p", "검사를 실행하면 제품별 결과와 리뷰 현황을 확인할 수 있습니다."));
-    app.append(container("columns",types,reviews),detail);
+    section.append(element("p", "검사를 실행하면 검사 이력과 이미지별 결과를 확인할 수 있습니다.", {class:"empty-state"}));
     return;
   }
-  renderHistoryPicker(product, section, run);
+  const key = product.id + "/" + run.id;
+  if (analysisState.key !== key) Object.assign(analysisState,{key,raw:false,status:"",query:"",page:1});
+  const controlbar = container("analysis-context");
+  renderHistoryPicker(product, controlbar, run);
+  section.append(controlbar);
   renderRunTitle(product, section, run);
-  const profile = run.engine === "rgb-edge-logistic-v1" ? "CPU 기능 테스트" : run.engine === "dino-b-convnextv2-b-v1" ? "DINOv3 ViT-B/16 + ConvNeXt V2 Base" : "이전 이력 · 모델 구성 미기록";
-  section.append(element("p", "실행 모델 · " + profile));
-  const size = run.records.length;
-  const statuses = [NORMAL,DEFECT,REVIEW];
-  const counts = statuses.map(status => run.records.filter(record => resolvedStatus(record) === status).length);
-  section.append(container("metrics", ...["전체 검사",...statuses].map((label,index) =>
-    container("metric", element("span", label), element("strong", index ? counts[index - 1] : size)))));
+  const known = {"rgb-edge-logistic-v1":"CPU 기능 테스트", "dino-b-convnextv2-b-v1":"DINOv3 ViT-B/16 + ConvNeXt V2 Base"};
+  section.append(element("p", "실행 모델 · " + (run.modelName || known[run.engine] || "이전 이력 · 모델 구성 미기록"), {class:"model-profile"}));
+  const statuses = [NORMAL, DEFECT, REVIEW, "처리 오류"];
+  const counts = statuses.map(status => run.records.filter(record => analysisDecision(record,analysisState.raw).status === status).length);
+  const metrics = container("result-metrics");
+  ["전체 검사",...statuses].forEach((name,index) => {
+    const metric = container("result-metric " + (index ? statusClass(statuses[index-1]) : "total"),
+      element("span",name),element("strong",(index ? counts[index-1] : run.records.length).toLocaleString()));
+    metrics.append(metric);
+  });
+  section.append(metrics);
+  const left = container("analysis-sidebar");
+  const historyPanel = panel("검사 이력");
+  const historyList = container("inspection-history-list");
+  for (const item of product.runs) {
+    const select = button("",()=>{selectedRun=item.id;historyQuery="";render();});
+    select.className = "history-item";
+    select.setAttribute("aria-pressed",String(item.id === run.id));
+    select.append(container("history-item-main",element("strong",runName(item)),element("small",runDate(item))),
+      element("span",item.records.length+"장",{class:"history-count"}));
+    historyList.append(select);
+  }
+  historyPanel.append(historyList);
+  const reviewPanel = panel("관리자 검토 요약");
+  const summary = reviewSummary(run);
+  reviewPanel.append(reviewStatus(run));
+  const reviewed = run.records.filter(record=>record.status===REVIEW);
+  const reviewCounts = container("review-summary-counts");
+  for (const status of [NORMAL,DEFECT]) reviewCounts.append(container("review-summary-count " + statusClass(status),
+    element("span",status+" 확정"),element("strong",reviewed.filter(record=>record.final?.status===status).length)));
+  reviewPanel.append(reviewCounts);
   const labelFor = defectLabelFor(product);
-  const typesByName = [...new Set(run.types.map(labelFor))];
-  renderBars(types, typesByName.map(type => [type,run.records.filter(record =>
-    resolvedStatus(record) === DEFECT && displayedTypes(record, labelFor).includes(type)).length]), counts[1]);
-  types.append(element("small", "한 이미지에 여러 유형을 확정하면 유형별로 집계합니다."));
-  const countReview = run.records.filter(record => record.status === REVIEW).length;
-  reviews.append(element("p", "검토 요청 " + countReview + "장 · 전체의 " + (size ? 100 * countReview / size : 0).toFixed(1) + "%"));
-  reviews.append(table(["검토 사유","요청","대기","정상 확정","불량 확정"], REVIEW_REASONS.map(reason => {
-    const matches = run.records.filter(record => record.reason === reason);
-    return [reason,matches.length,...[REVIEW,NORMAL,DEFECT].map(status => matches.filter(record => resolvedStatus(record) === status).length)];
+  const types = panel("불량 유형 분포");
+  const typeNames = [...new Set([...(run.types||[]).map(labelFor), ...run.records.flatMap(record=>analysisDecision(record,analysisState.raw).types.map(labelFor))])];
+  renderBars(types,typeNames.map(type=>[type,run.records.filter(record=>{
+    const decision=analysisDecision(record,analysisState.raw);
+    return decision.status===DEFECT && decision.types.map(labelFor).includes(type);
+  }).length]),counts[1]);
+  types.append(element("small","복수 불량 유형은 각각 집계합니다."));
+  const reasons = panel("검토 사유별 현황");
+  const reasonNames = [...new Set([...REVIEW_REASONS,...reviewed.map(record=>record.reason).filter(Boolean)])];
+  reasons.append(table(["검토 사유","대기","완료"],reasonNames.map(reason=>{
+    const matches=reviewed.filter(record=>record.reason===reason);
+    return [reason,matches.filter(pendingReview).length,matches.filter(record=>!pendingReview(record)).length];
   })));
-  renderRecordSearch(detail, product, run, labelFor);
-  app.append(container("columns",types,reviews),detail);
+  left.append(historyPanel,reviewPanel,types,reasons);
+  const detail = panel(analysisState.raw ? "AI 원본 판정" : "최종 결과");
+  detail.classList.add("analysis-results");
+  renderRecordSearch(detail,product,run,labelFor);
+  app.append(container("analysis-workspace",left,detail));
 }
 
 function renderRecordSearch(detail, product, run, labelFor) {
-  const records = run.records;
-  const search = searchInput("record-search", "판정 결과 검색", "이미지 번호, 불량 유형, 검토 사유로 검색");
-  const statusFilter = selectInput("record-status", [
-    {label:"전체", value:""}, NORMAL, DEFECT, REVIEW,
-  ]);
-  const count = element("p", undefined, {"aria-live":"polite"});
-  const results = records.map((record, index) => [
-    record.name,record.initial,resolvedStatus(record),
-    displayedTypes(record, labelFor).join(", ") || "—",record.reason || "—",
-    button("열기", () => openRecord(product, run, index))]);
-  const list = table(["이미지 번호","1차","현재 결과","불량 유형","검토 사유","확인"],results);
-  const rows = [...list.querySelectorAll("tbody tr")];
-  function filterRows() {
-    let visible = 0;
-    rows.forEach((row,index) => {
-      const record = records[index];
-      const status = resolvedStatus(record);
-      const matchesStatus = !statusFilter.value || statusFilter.value === status;
-      const matchesText = matchesQuery(search.input.value, record.name, record.initial, status, ...displayedTypes(record, labelFor), ...resolvedTypes(record), record.reason);
-      row.hidden = !matchesStatus || !matchesText;
-      if (!row.hidden) visible++;
-    });
-    count.textContent = visible ? visible + "장 / 전체 " + rows.length + "장" : "검색 결과가 없습니다.";
-    list.hidden = !visible;
+  const toolbar = container("result-toolbar");
+  const toggle = element("input",undefined,{type:"checkbox",id:"analysis-raw",role:"switch"});
+  toggle.checked = analysisState.raw;
+  toggle.onchange = ()=>{analysisState.raw=toggle.checked;analysisState.page=1;render();};
+  const toggleLabel = element("label",undefined,{class:"raw-toggle",for:"analysis-raw"});
+  toggleLabel.append(document.createTextNode("AI 원본 판정"),toggle,element("span",undefined,{class:"switch-track","aria-hidden":"true"}));
+  const gridButton = button("격자 보기",()=>{analysisState.layout="grid";fillResults();});
+  const listButton = button("목록 보기",()=>{analysisState.layout="list";fillResults();});
+  gridButton.classList.add("view-mode"); listButton.classList.add("view-mode");
+  toolbar.append(toggleLabel,container("view-mode-controls",gridButton,listButton));
+  detail.firstElementChild.classList.add("result-panel-heading");
+  detail.prepend(container("result-panel-header",detail.firstElementChild,toolbar));
+  const filters = container("result-status-filters");
+  const statusButtons = [];
+  for (const status of ["",NORMAL,DEFECT,REVIEW,"처리 오류"]) {
+    const count = status ? run.records.filter(record=>analysisDecision(record,analysisState.raw).status===status).length : run.records.length;
+    const control = button((status||"전체")+" ("+count+")",()=>{analysisState.status=status;analysisState.page=1;fillResults();});
+    control.className="btn status-filter";
+    statusButtons.push({status,control}); filters.append(control);
   }
-  search.input.oninput = filterRows;
-  statusFilter.onchange = filterRows;
-  detail.append(container("record-filters", search.field,
-    container("", element("label", "판정 상태", {for:"record-status"}), statusFilter)), count, list);
-  filterRows();
+  const search = searchInput("record-search","판정 결과 검색","이미지 번호, 불량 유형, 검토 사유로 검색",analysisState.query);
+  search.input.oninput = ()=>{analysisState.query=search.input.value;analysisState.page=1;fillResults();};
+  const items = container("result-items");
+  const count = element("p",undefined,{class:"result-count","aria-live":"polite"});
+  const pages = container("result-pagination");
+  pages.setAttribute("aria-label","검사 이미지 페이지");
+  const exportButton = button("검사 결과 CSV 내보내기",()=>downloadInspection(product,run),true);
+  exportButton.disabled=!run.records.length;
+  detail.append(filters,search.field,element("p",analysisState.raw
+    ? "관리자 수정 전 AI 판정을 보고 있습니다. 저장된 최종 판정은 유지됩니다."
+    : "관리자 검토가 저장된 이미지는 확정 결과로 표시됩니다.",{class:"result-view-note"}),items,
+    container("result-footer",container("pagination-group",count,pages),exportButton));
+  function fillResults() {
+    const matches = analysisRecords(run,analysisState.raw,analysisState.query,analysisState.status,labelFor);
+    const pageCount = Math.max(1,Math.ceil(matches.length/9));
+    analysisState.page=Math.max(1,Math.min(pageCount,analysisState.page));
+    const start=(analysisState.page-1)*9;
+    const visible=matches.slice(start,start+9);
+    items.replaceChildren();pages.replaceChildren();
+    gridButton.setAttribute("aria-pressed",String(analysisState.layout==="grid"));
+    listButton.setAttribute("aria-pressed",String(analysisState.layout==="list"));
+    for (const {status,control} of statusButtons) control.setAttribute("aria-pressed",String(status===analysisState.status));
+    if (!matches.length) items.append(element("p","검색 조건에 맞는 이미지가 없습니다.",{class:"empty-state"}));
+    else if (analysisState.layout==="list") {
+      items.append(table(["이미지","1차","AI 원본","최종 결과","불량 유형","확인"],visible.map(({record,index})=>[
+        record.name,record.initial,record.status,resolvedStatus(record),
+        analysisDecision(record,analysisState.raw).types.map(labelFor).join(", ")||"—",
+        button("열기",()=>openRecord(product,run,index))])));
+    } else {
+      const grid=container("result-image-grid");
+      for (const {record,index} of visible) {
+        const decision=analysisDecision(record,analysisState.raw);
+        const card=button("",()=>openRecord(product,run,index));
+        card.className="result-card";card.setAttribute("aria-label",record.name+" 상세보기");
+        const meta=container("result-card-meta",element("strong",record.name),element("span",decision.status,{class:"decision-badge "+statusClass(decision.status)}));
+        meta.append(container("decision-line",element("span","최종 판정"),element("b",resolvedStatus(record))),
+          container("decision-line",element("span","AI 원본"),element("span",record.status)));
+        const labels=[...new Set(decision.types.map(labelFor))];
+        if(labels.length)meta.append(element("small",labels.join(" · "),{class:"result-card-types"}));
+        if(record.reason)meta.append(element("small",record.reason,{class:"result-card-reason"}));
+        card.append(container("result-card-image",recordImage(record,true)),meta);grid.append(card);
+      }
+      items.append(grid);
+    }
+    count.textContent=matches.length ? "전체 "+matches.length+"건 · "+(start+1)+"–"+Math.min(start+9,matches.length)+"건 표시" : "전체 0건";
+    const pageButton=(label,target,disabled=false)=>{
+      const control=button(label,()=>{analysisState.page=target;fillResults();});
+      control.disabled=disabled;pages.append(control);return control;
+    };
+    pageButton("이전 페이지",analysisState.page-1,analysisState.page===1);
+    const first=Math.max(1,Math.min(analysisState.page-2,pageCount-4));
+    for(let pageNumber=first;pageNumber<=Math.min(pageCount,first+4);pageNumber++) {
+      const control=pageButton(String(pageNumber),pageNumber);
+      control.setAttribute("aria-label",pageNumber+" 페이지");
+      if(pageNumber===analysisState.page)control.setAttribute("aria-current","page");
+    }
+    pageButton("다음 페이지",analysisState.page+1,analysisState.page===pageCount);
+  }
+  fillResults();
 }
+
 
 byId("cancel-delete").onclick = () => byId("delete-dialog").close();
 byId("delete-form").onsubmit = event => {
@@ -1609,7 +1824,7 @@ function dashboard() {
   const period = selectInput("dash-days",[{label:"전체 기간",value:"0"},{label:"최근 7일",value:"7"},{label:"최근 30일",value:"30"}],String(days));
   pick.setAttribute("aria-label","대시보드 제품");period.setAttribute("aria-label","집계 기간");
   pick.onchange=()=>{dashProduct=pick.value;render();};period.onchange=()=>{days=Number(period.value);render();};
-  app.append(container("page-head",container("",element("h1","외관불량 판정 대시보드"),element("p","반도체 · 전자부품 검사 현황")),container("tools",period,pick)));
+  app.append(container("page-head",container("",element("h1","반도체 패키지 검사 현황"),element("p","제품별 검사 결과와 관리자 검토 진행 상황")),container("tools",period,pick)));
   const now = Date.now();
   const week = Array.from({length:7}, (_,i) => dateKey(now - (6-i)*86400000));
   const periodStart = days && dateKey(now - (days-1)*86400000);

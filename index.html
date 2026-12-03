@@ -213,6 +213,17 @@ input,select,textarea{border:1px solid #cfd9e3;border-radius:7px;background:#fff
 @media(max-width:500px){.workflow-label>small{font-size:9px}.workflow li{padding:8px 4px}.history-title-label{gap:8px}}
 
 </style>
+<style id="ceo-aoi-connection-filter-update">
+#workspace-status{display:flex!important;flex-direction:column;gap:2px;min-width:180px;max-width:290px;padding:9px 12px;border:1px solid #d6dee7;border-radius:8px;background:#f5f7fa;color:#526173;line-height:1.4}
+#workspace-status .connection-title{font-size:14px;font-weight:700;color:inherit}
+#workspace-status .connection-detail{font-size:12px;color:#667387}
+#workspace-status[data-state=ready]{background:#edf8f1;border-color:#a9d4b9;color:#17673b}
+#workspace-status[data-state=error]{background:#fff2f1;border-color:#e3b2ad;color:#a1362c}
+#workspace-status[data-state=preparing],#workspace-status[data-state=checking]{background:#fff8eb;border-color:#e7c989;color:#805b12}
+.system{flex-wrap:wrap;justify-content:flex-end;gap:10px}
+@media(max-width:1000px){.ceo-brandbar{flex-wrap:wrap}.system{margin-left:auto}#workspace-status{min-width:175px}}
+@media(max-width:600px){.system{width:100%;justify-content:flex-start}#workspace-status{min-width:0;flex:1 1 100%;max-width:none}}
+</style>
 </head>
 <body>
 <header class="rail ceo-header">
@@ -621,7 +632,8 @@ const cloud = (() => {
  }
  async function api(path,request={}){
   const method=request.method||'GET';
-  if(path==='/health')return health().catch(error=>({compute:false,engine:ENGINE,message:error.message}));
+  if(path==='/health')return health().then(result=>({...result,connection:!base?'unconfigured':result.compute?'ready':'preparing'}))
+   .catch(error=>({compute:false,engine:ENGINE,connection:base?'error':'unconfigured',message:error.message}));
   const job=path.match(/^\/api\/jobs\/(rp_[a-f0-9]+)$/);
   if(job)return remote('/v1/jobs/'+job[1],{},jobServers.get(job[1])||base);
   const url=new URL(path,'https://inspection.invalid');
@@ -1458,7 +1470,8 @@ function renderReview(product) {
 let recordViewer = null;
 const reviewDrafts = new Map();
 const reviewKey = (product, run, index) => product.id + "/" + run.id + "/" + index;
-function recordIndices(run, reviewOnly) {
+function recordIndices(run, reviewOnly, scope = null, labelFor = value => value) {
+  if (!reviewOnly && scope) return analysisRecords(run, scope.query, scope.status, labelFor).map(item => item.index);
   return run.records.flatMap((record, index) => !reviewOnly || pendingReview(record) ? [index] : []);
 }
 
@@ -1467,20 +1480,21 @@ function moveRecord(delta) {
   const product = products.find(item => item.id === recordViewer.productId);
   const run = product?.runs.find(item => item.id === recordViewer.runId);
   if (!run) return;
-  const indices = recordIndices(run, recordViewer.reviewOnly);
+  const indices = recordIndices(run, recordViewer.reviewOnly, recordViewer.scope, defectLabelFor(product));
   const target = indices[indices.indexOf(recordViewer.index) + delta];
-  if (target !== undefined) openRecord(product, run, target, recordViewer.reviewOnly);
+  if (target !== undefined) openRecord(product, run, target, recordViewer.reviewOnly, recordViewer.scope);
 }
 
-function openRecord(product, run, index, allowReview = false) {
+function openRecord(product, run, index, allowReview = false, scope = null) {
   const latest = products.find(item => item.id === product.id);
   product = latest || product;
   run = product.runs.find(item => item.id === run.id) || run;
   const record = run.records[index];
   if (!record) return;
   const reviewOnly = Boolean(allowReview && pendingReview(record));
-  recordViewer = {productId:product.id, runId:run.id, index, reviewOnly};
-  const indices = recordIndices(run, reviewOnly);
+  recordViewer = {productId:product.id, runId:run.id, index, reviewOnly,
+    scope:scope ? {status:scope.status || "", query:scope.query || ""} : null};
+  const indices = recordIndices(run, reviewOnly, recordViewer.scope, defectLabelFor(product));
   const position = indices.indexOf(index);
   const dialog = byId("record-dialog");
   const body = byId("record-dialog-body");
@@ -1491,7 +1505,8 @@ function openRecord(product, run, index, allowReview = false) {
   next.disabled = position < 0 || position >= indices.length - 1;
   previous.dataset.recordNav = "previous";
   next.dataset.recordNav = "next";
-  const counter = element("span", (position + 1) + " / " + indices.length + (reviewOnly ? " · 검토 대기" : " · 전체 이미지"), {"aria-live":"polite"});
+  const scopeName = reviewOnly ? "검토 대기" : scope ? (scope.status || "전체") + (scope.query ? " · 검색 결과" : "") : "전체 이미지";
+  const counter = element("span", (position + 1) + " / " + indices.length + " · " + scopeName, {"aria-live":"polite"});
   previous.textContent = "‹";
   next.textContent = "›";
   previous.className = "btn image-arrow previous";
@@ -1829,12 +1844,12 @@ function renderRecordSearch(detail, product, run, labelFor) {
       items.append(table(["이미지","1차","AI 원본","최종 결과","불량 유형","확인"],visible.map(({record,index})=>[
         record.name,record.initial,record.status,resolvedStatus(record),
         analysisDecision(record).types.map(labelFor).join(", ")||"—",
-        button("열기",()=>openRecord(product,run,index))])));
+        button("열기",()=>openRecord(product,run,index,false,{status:analysisState.status,query:analysisState.query}))])));
     } else {
       const grid=container("result-image-grid");
       for (const {record,index} of visible) {
         const decision=analysisDecision(record);
-        const card=button("",()=>openRecord(product,run,index));
+        const card=button("",()=>openRecord(product,run,index,false,{status:analysisState.status,query:analysisState.query}));
         card.className="result-card";card.setAttribute("aria-label",record.name+" 상세보기");
         const meta=container("result-card-meta",element("strong",record.name),element("span",decision.status,{class:"decision-badge "+statusClass(decision.status)}));
         meta.append(container("decision-line",element("span","최종 판정"),element("b",resolvedStatus(record))),
@@ -1922,7 +1937,40 @@ app.addEventListener("change",markFormDirty);
 <script>
 let page = "대시보드";
 let connected = false, compute = false, activeEngine = "", editor = false;
+let runpodState = {connection:"unconfigured", compute:false, message:"RunPod 서버 주소를 연결하세요."};
+let runpodChecking = false, storageConnectionState = "checking";
 let dashProduct = "", days = 0, resultFilter = "";
+
+function connectionPresentation(worker, storageState) {
+  const state = worker.connection || (worker.compute ? "ready" : "unconfigured");
+  const labels = {ready:"RunPod 연결됨", preparing:"RunPod 연결됨 · 모델 준비 중",
+    error:"RunPod 연결 끊김", unconfigured:"RunPod 미연결", checking:"RunPod 확인 중"};
+  return {state, label:labels[state] || labels.error,
+    storage:storageState === "connected" ? "공동 저장소 연결됨" : storageState === "error" ? "공동 저장소 연결 실패" : "공동 저장소 확인 중"};
+}
+
+function renderConnectionStatus() {
+  const host = byId("workspace-status");
+  const view = connectionPresentation(runpodState, storageConnectionState);
+  host.dataset.state = view.state;
+  host.replaceChildren(element("span",view.label,{class:"connection-title"}),
+    element("span",view.storage + (runpodState.gpu ? " · " + runpodState.gpu : ""),{class:"connection-detail"}));
+  host.title = [runpodState.message, runpodState.checkedAt ? "마지막 확인: " + new Date(runpodState.checkedAt).toLocaleTimeString("ko-KR") : ""].filter(Boolean).join("\n");
+}
+
+async function refreshRunpodConnection() {
+  if (runpodChecking) return runpodState;
+  runpodChecking = true;
+  try {
+    runpodState = {...await api("/health"), checkedAt:Date.now()};
+  } catch (error) {
+    runpodState = {connection:"error",compute:false,engine:"",message:error.message,checkedAt:Date.now()};
+  } finally {
+    runpodChecking = false;
+    renderConnectionStatus();
+  }
+  return runpodState;
+}
 
 const palette = ["#2563eb","#0d8b78","#d78527","#7659af","#d05d70","#5285a0"];
 const statusColors = ["#137c68","#bd4456","#b97710"];
@@ -1952,8 +2000,7 @@ function shell() {
     if(name===page) b.setAttribute("aria-current","page");
     nav.append(b);
   }
-  byId("workspace-status").textContent = !connected ? "공동 저장소 연결 확인 중" :
-    !compute ? "공동 저장소 연결 · RunPod 준비 필요" : activeEngine.startsWith("rgb") ? "공동 저장소 연결 · CPU 작업기" : "공동 저장소 연결 · RunPod GPU";
+  renderConnectionStatus();
   const login = byId("login-toggle");
   login.textContent = editor ? "편집자 로그아웃" : "편집자 로그인";
   login.disabled = !connected;
@@ -2113,13 +2160,13 @@ async function syncWorkspace(manual=false) {
   try {
     const [revisions, session, worker]=await Promise.all([
       api("/api/revisions"), api("/api/session"),
-      api("/health").catch(()=>({compute:false,engine:""}))
+      refreshRunpodConnection()
     ]);
     const changed=!connected||compute!==worker.compute||activeEngine!==worker.engine||editor!==session.editor;
     const editorChanged=editor!==session.editor;
     const engineChanged=activeEngine!==(worker.engine||"");
     pendingRefresh ||= changed || hasNewRevisions(revisions);
-    connected=true; compute=worker.compute; activeEngine=worker.engine||""; editor=session.editor;
+    connected=true; storageConnectionState="connected"; compute=worker.compute; activeEngine=worker.engine||""; editor=session.editor;
     if(manual || editorChanged || canRefresh() && pendingRefresh) {
       products=await api("/api/products");
       pendingRefresh=false;
@@ -2131,12 +2178,13 @@ async function syncWorkspace(manual=false) {
       }
       shell();
     }
-    byId("workspace-status").title="";
+    renderConnectionStatus();
   } catch(error) {
     const wasConnected=connected;
-    connected=compute=editor=false;
+    connected=compute=editor=false; storageConnectionState="error";
     if(wasConnected||manual) render();
-    byId("workspace-status").title=error.message;
+    renderConnectionStatus();
+    byId("workspace-status").title += "\n공동 저장소: " + error.message;
     if(manual) taskStatus("error","공동 작업공간 연결 오류",error.message);
   } finally {refreshing=false;}
 }
@@ -2156,10 +2204,16 @@ byId("login-form").onsubmit=async e=>{
 };
 document.addEventListener("runpod:changed",()=>syncWorkspace(true));
 render();syncWorkspace(true);
-setInterval(()=>syncWorkspace(),4000);
+setInterval(()=>{ if (busy) refreshRunpodConnection(); else syncWorkspace(); },4000);
+window.addEventListener("offline",()=>{
+  runpodState={...runpodState,connection:"error",compute:false,message:"인터넷 연결이 끊겼습니다. 다시 연결되면 서버 상태를 확인합니다."};
+  compute=false; renderConnectionStatus();
+});
+window.addEventListener("online",()=>{if (busy) refreshRunpodConnection(); else syncWorkspace();});
 window.addEventListener("focus",()=>syncWorkspace());
 
 </script>
 </body>
 </html>
+
 

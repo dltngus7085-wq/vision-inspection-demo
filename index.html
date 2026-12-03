@@ -224,6 +224,17 @@ input,select,textarea{border:1px solid #cfd9e3;border-radius:7px;background:#fff
 @media(max-width:1000px){.ceo-brandbar{flex-wrap:wrap}.system{margin-left:auto}#workspace-status{min-width:175px}}
 @media(max-width:600px){.system{width:100%;justify-content:flex-start}#workspace-status{min-width:0;flex:1 1 100%;max-width:none}}
 </style>
+<style id="ceo-aoi-product-review-design">
+/* Product changes stay in product management; reuse existing save permissions. */
+.product-entry{min-width:0}
+.product-rename-form{margin:8px 0 0;padding:16px;background:#fff;border:1px solid var(--line);border-radius:12px}
+.product-rename-form input{width:100%;margin:6px 0 12px}
+/* Keep the run name and its action together, with review status beneath them. */
+.analysis-overview .history-title{flex-direction:column;align-items:flex-start;gap:12px}
+.analysis-overview .history-title>.review-status,.review-status{padding:12px 16px;font-size:16px;gap:12px;line-height:1.6}
+.review-status strong{font-size:16px}.review-status span{font-size:14px}
+@media(max-width:600px){.analysis-overview .history-title>.review-status{width:100%}.review-status{gap:4px 12px}.product-row{gap:6px}.product-row>.btn{padding:8px 10px}}
+</style>
 </head>
 <body>
 <header class="rail ceo-header">
@@ -865,17 +876,23 @@ function refreshButton() {
 }
 
 function productHeading(product) {
-  const title = element("h1",product.name);
-  const summary = element("p",product.types.length ? product.types.join(" · ") : "불량 유형을 등록하세요.");
+  return container("",element("h1",product.name),
+    element("p",product.types.length ? product.types.join(" · ") : "불량 유형을 등록하세요."));
+}
+
+function productManagementRow(product) {
+  const open = button(product.name, () => enterProduct(product));
+  open.className = "product-open";
   const form = element("form",undefined,{hidden:""});
-  const name = element("input",undefined,{id:"team-product-name",type:"text",required:"",maxlength:"60"});
+  const name = element("input",undefined,{id:"team-product-name-" + product.id,type:"text",required:"",maxlength:"60"});
   name.value = product.name;
-  const edit = permittedButton("제품명 변경",() => {
+  const edit = permittedButton("변경",() => {
     form.hidden = false;
     formDirty = true;
     name.focus();
     name.select();
   });
+  edit.setAttribute("aria-label", product.name + " 변경");
   const cancel = button("취소",() => {
     form.hidden = true;
     formDirty = false;
@@ -883,6 +900,8 @@ function productHeading(product) {
     edit.focus();
   });
   const save = element("button","저장",{type:"submit",class:"btn primary"});
+  name.disabled = save.disabled = !editor || !connected;
+  form.className = "product-rename-form";
   form.append(element("label","제품명",{for:name.id}),name,container("actions",save,cancel));
   form.onsubmit = event => {
     event.preventDefault();
@@ -895,7 +914,14 @@ function productHeading(product) {
       await saveProduct(product,{name:newName});
     },"제품명을 저장했습니다.","제품명 저장");
   };
-  return container("",container("actions",title,edit),summary,form);
+  const remove = permittedButton("삭제", () => {
+    deleteTarget = product;
+    byId("delete-message").textContent = "정말로 ‘" + product.name + "’ 제품을 삭제하시겠습니까?";
+    byId("delete-dialog").showModal();
+  });
+  remove.classList.add("danger", "product-delete");
+  remove.setAttribute("aria-label", product.name + " 삭제");
+  return container("product-entry",container("product-row",open,edit,remove),form);
 }
 
 async function perform(work, success, action) {
@@ -969,16 +995,7 @@ function renderHome() {
     const matches = sortedProducts().filter(product => matchesQuery(productQuery, product.name));
     list.replaceChildren();
     for (const product of matches) {
-      const open = button(product.name, () => enterProduct(product));
-      open.className = "product-open";
-      const remove = permittedButton("삭제", () => {
-        deleteTarget = product;
-        byId("delete-message").textContent = "정말로 ‘" + product.name + "’ 제품을 삭제하시겠습니까?";
-        byId("delete-dialog").showModal();
-      });
-      remove.classList.add("danger", "product-delete");
-      remove.setAttribute("aria-label", product.name + " 삭제");
-      list.append(container("product-row", open, remove));
+      list.append(productManagementRow(product));
     }
     empty.hidden = matches.length > 0;
     empty.textContent = products.length ? "검색 결과가 없습니다." : "등록된 제품이 없습니다.";
@@ -993,13 +1010,12 @@ function renderHome() {
 
 function renderProduct(product) {
   const model = product.model;
-  const back = button("제품 목록", () => openPage("제품 관리"));
   const heading = productHeading(product);
   heading.classList.add("workspace-product-heading");
   const modelState = element("span", product.requiresRetraining ? "재학습 필요"
     : model ? (usableModel(product) ? "모델 v" : "이전 모델 v") + model.version : "학습 전", {class:"pill"});
   app.append(container("workspace-context",container("workspace-product-select",element("span","제품"),chooseProduct()),
-    heading,container("tools workspace-tools",modelState,back,refreshButton())));
+    heading,container("tools workspace-tools",modelState,refreshButton())));
   const renderTab = {
     "학습":() => renderTraining(product),
     "검사":() => renderInspection(product),
@@ -1375,7 +1391,7 @@ function renderRunTitle(product, section, run) {
       historyQuery = "";
     }, "결과 이름을 저장했습니다.","결과 이름 저장");
   };
-  section.append(container("row history-title", container("history-title-label", title, edit, reviewStatus(run))), editor);
+  section.append(container("row history-title", container("history-title-label", title, edit), reviewStatus(run)), editor);
 }
 
 function recordImage(record, thumbnail = false) {
@@ -2215,5 +2231,6 @@ window.addEventListener("focus",()=>syncWorkspace());
 </script>
 </body>
 </html>
+
 
 

@@ -240,11 +240,10 @@ input,select,textarea{border:1px solid #cfd9e3;border-radius:7px;background:#fff
 <header class="rail ceo-header">
   <div class="ceo-brandbar">
     <div class="brand"><span class="brand-icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/></svg></span><div class="brand-copy"><strong>CEO-AOI</strong><span class="brand-tagline">Automated Visual Defect Detection System<small>AI 기반 반도체 패키지 외관검사</small></span></div></div>
-    <div class="system"><small id="workspace-status" role="status"></small><button class="btn" id="login-toggle">편집자 로그인</button></div>
+    <div class="system"><small id="workspace-status" role="status"></small></div>
   </div>
   <div class="ceo-navline"><nav id="rail-nav" aria-label="전체 메뉴"></nav></div>
 </header>
-<dialog id="login-dialog"><form id="login-form"><h2>편집자 로그인</h2><label for="editor-email">이메일</label><input type="email" id="editor-email" autocomplete="username" required><label for="editor-password">비밀번호</label><input type="password" id="editor-password" autocomplete="current-password" required><p id="login-error" role="alert"></p><div class="actions"><button type="submit" class="btn primary">로그인</button><button type="button" class="btn" onclick="this.closest('dialog').close()">닫기</button></div></form></dialog>
 <main>
 
   <div id="view"></div>
@@ -367,8 +366,54 @@ const cloud = (() => {
     return Boolean(await checked(c.from("inspection_team_members").select("user_id").eq("user_id",session.user.id).maybeSingle()));
   }
 
+  let enrollment;
+  let enrollmentError;
+  let retryEnrollmentAfter = 0;
+
+  async function evaluationOpen(c) {
+    const {data, error} = await c.rpc("inspection_evaluation_open");
+    if (error?.code === "PGRST202" || error?.code === "42883") return false;
+    if (error) throw new Error(error.message);
+    return data === true;
+  }
+
+  async function joinEvaluation(c) {
+    if (Date.now() < retryEnrollmentAfter) throw enrollmentError;
+    if (!enrollment) {
+      enrollment = (async () => {
+        const {data:{session}, error} = await c.auth.getSession();
+        if (error) throw error;
+        if (!session) {
+          const {error: signInError} = await c.auth.signInAnonymously();
+          if (signInError) throw signInError;
+        }
+        if (!await checked(c.rpc("inspection_join_evaluation"))) {
+          throw new Error("공개 편집 권한을 확인할 수 없습니다.");
+        }
+      })().catch(error => {
+        enrollmentError = error;
+        retryEnrollmentAfter = Date.now() + 30_000;
+        throw error;
+      }).finally(() => { enrollment = undefined; });
+    }
+    return enrollment;
+  }
+
+  async function workspaceAccess(c) {
+    const evaluation = await evaluationOpen(c);
+    if (await isEditor(c)) return {editor:true};
+    if (!evaluation) return {editor:false};
+    try {
+      await joinEvaluation(c);
+      return {editor:true};
+    } catch (error) {
+      return {editor:false, error:error.message};
+    }
+  }
+
   async function authorize(c) {
-    if (!await isEditor(c)) throw new Error("등록된 팀 편집자 계정으로 로그인하세요.");
+    const access = await workspaceAccess(c);
+    if (!access.editor) throw new Error(access.error || "공개 편집 설정을 확인하세요.");
   }
 
   function imageFiles(form) {
@@ -490,17 +535,7 @@ const cloud = (() => {
     const url=new URL(path,"https://inspection.invalid");
     const [resource,pid,segment,key,sub,index]=url.pathname.split("/").slice(2).map(decodeURIComponent);
     if (path==="/health") return checked(c.rpc("inspection_compute"));
-    if (resource==="session") return {editor:await isEditor(c)};
-    if (resource==="login") {
-      const {error}=await c.auth.signInWithPassword(data);
-      if(error) throw new Error("이메일과 비밀번호를 확인하세요.");
-      if(!await isEditor(c)) {
-        await c.auth.signOut({scope:"local"});
-        throw new Error("이 계정은 팀 편집자로 등록되어 있지 않습니다.");
-      }
-      return {editor:true};
-    }
-    if(resource==="logout") return checked(c.auth.signOut({scope:"local"}));
+    if (resource==="session") return workspaceAccess(c);
     if(resource==="revisions") return products(c,true);
     if(resource==="jobs") {
       const task=await checked(c.rpc("inspection_job",{jid:pid}));
@@ -638,7 +673,13 @@ const cloud = (() => {
  async function remote(path,init={},target=base){
   if(!target)throw fail('먼저 RunPod 서버 연결에서 주소를 설정하세요.',503);
   await health(false,target);
-  const token=await options.cloud.token();if(!token)throw fail('편집자로 먼저 로그인하세요.',401);
+  let token=await options.cloud.token();
+  if(!token){
+   const access=await options.cloud.api("/api/session");
+   if(!access.editor)throw fail(access.error||'공개 편집 설정을 확인하세요.',401);
+   token=await options.cloud.token();
+  }
+  if(!token)throw fail('작업 권한을 확인할 수 없습니다. 페이지를 새로고침하세요.',401);
   return fetchJSON(target+path,{...init,headers:{...(init.headers||{}),Authorization:'Bearer '+token}},init.body instanceof FormData?90000:15000);
  }
  async function api(path,request={}){
@@ -671,7 +712,7 @@ const cloud = (() => {
   const document=options.document;if(!document||document.getElementById('runpod-settings'))return;
   const style=document.createElement('style');style.textContent='.runpod-settings{width:min(620px,94vw);max-width:620px}.runpod-settings p{font-size:13px}.runpod-settings input{width:100%;padding:10px;border:1px solid #cbd8e3;border-radius:7px;font:inherit}.runpod-settings output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:12px 0;padding:10px;background:#eef5fa;border-radius:7px}.runpod-settings .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}';document.head.append(style);
   const dialog=document.createElement('dialog');dialog.id='runpod-settings';dialog.className='runpod-settings';
-  dialog.innerHTML='<form id="runpod-settings-form"><h2>RunPod 서버 연결</h2><p>미세조정 DINOv3-B → 애매하면 DINOv3-7B 재검사</p><label for="runpod-url">HTTP Service 주소</label><input id="runpod-url" type="url" placeholder="https://POD_ID-8000.proxy.runpod.net" autocomplete="off"><p>기존 Supabase 로그인으로 작업 권한을 확인합니다. 서버 비밀 키와 HF 토큰은 이 화면에 입력하지 않습니다.</p><p>주소 적용은 현재 열린 화면에서 유지됩니다. 새로고침 후에도 쓰려면 index.html의 INSPECTION_RUNPOD_CONFIG.baseUrl에 서버 주소를 설정하세요.</p><output id="runpod-state" aria-live="polite"></output><div class="actions"><button type="submit" class="btn primary">주소 적용</button><button type="button" id="runpod-test" class="btn">연결 확인</button><button type="button" id="runpod-close" class="btn">닫기</button></div></form>';
+  dialog.innerHTML='<form id="runpod-settings-form"><h2>RunPod 서버 연결</h2><p>미세조정 DINOv3-B → 애매하면 DINOv3-7B 재검사</p><label for="runpod-url">HTTP Service 주소</label><input id="runpod-url" type="url" placeholder="https://POD_ID-8000.proxy.runpod.net" autocomplete="off"><p>접속하면 작업 권한이 자동으로 적용됩니다. 서버 비밀 키와 HF 토큰은 이 화면에 입력하지 않습니다.</p><p>주소 적용은 현재 열린 화면에서 유지됩니다. 새로고침 후에도 쓰려면 index.html의 INSPECTION_RUNPOD_CONFIG.baseUrl에 서버 주소를 설정하세요.</p><output id="runpod-state" aria-live="polite"></output><div class="actions"><button type="submit" class="btn primary">주소 적용</button><button type="button" id="runpod-test" class="btn">연결 확인</button><button type="button" id="runpod-close" class="btn">닫기</button></div></form>';
   document.body.append(dialog);const input=document.getElementById('runpod-url'),output=document.getElementById('runpod-state'),form=document.getElementById('runpod-settings-form');
   const control=document.createElement('button');control.type='button';control.className='btn';control.textContent='RunPod 서버 연결';control.id='runpod-connect';
   (document.querySelector('.rail .system')||document.querySelector('main')||document.body).append(control);
@@ -1953,6 +1994,7 @@ app.addEventListener("change",markFormDirty);
 <script>
 let page = "대시보드";
 let connected = false, compute = false, activeEngine = "", editor = false;
+let workspaceAccessError = "";
 let runpodState = {connection:"unconfigured", compute:false, message:"RunPod 서버 주소를 연결하세요."};
 let runpodChecking = false, storageConnectionState = "checking";
 let dashProduct = "", days = 0, resultFilter = "";
@@ -1971,7 +2013,10 @@ function renderConnectionStatus() {
   host.dataset.state = view.state;
   host.replaceChildren(element("span",view.label,{class:"connection-title"}),
     element("span",view.storage + (runpodState.gpu ? " · " + runpodState.gpu : ""),{class:"connection-detail"}));
-  host.title = [runpodState.message, runpodState.checkedAt ? "마지막 확인: " + new Date(runpodState.checkedAt).toLocaleTimeString("ko-KR") : ""].filter(Boolean).join("\n");
+  if (connected && workspaceAccessError) {
+    host.append(element("span","공개 편집 권한 연결 필요",{class:"connection-detail"}));
+  }
+  host.title = [runpodState.message, workspaceAccessError, runpodState.checkedAt ? "마지막 확인: " + new Date(runpodState.checkedAt).toLocaleTimeString("ko-KR") : ""].filter(Boolean).join("\n");
 }
 
 async function refreshRunpodConnection() {
@@ -1994,7 +2039,7 @@ function permittedButton(label, action, primary=false) {
   const control = button(label, action, primary);
   if (!editor || !connected) {
     control.disabled = true;
-    control.title = connected ? "편집자 로그인 후 사용" : "서버 연결 후 사용";
+    control.title = connected ? workspaceAccessError || "방문자 권한 확인 중" : "서버 연결 후 사용";
   }
   return control;
 }
@@ -2017,9 +2062,7 @@ function shell() {
     nav.append(b);
   }
   renderConnectionStatus();
-  const login = byId("login-toggle");
-  login.textContent = editor ? "편집자 로그아웃" : "편집자 로그인";
-  login.disabled = !connected;
+
 }
 const productOrder = new Intl.Collator("ko-KR", {numeric:true, sensitivity:"base"});
 function sortedProducts() {
@@ -2178,8 +2221,9 @@ async function syncWorkspace(manual=false) {
       api("/api/revisions"), api("/api/session"),
       refreshRunpodConnection()
     ]);
-    const changed=!connected||compute!==worker.compute||activeEngine!==worker.engine||editor!==session.editor;
     const editorChanged=editor!==session.editor;
+    const changed=!connected||compute!==worker.compute||activeEngine!==worker.engine||editorChanged;
+    workspaceAccessError = session.error || (session.editor ? "" : "공개 편집 설정을 확인하세요.");
     const engineChanged=activeEngine!==(worker.engine||"");
     pendingRefresh ||= changed || hasNewRevisions(revisions);
     connected=true; storageConnectionState="connected"; compute=worker.compute; activeEngine=worker.engine||""; editor=session.editor;
@@ -2204,20 +2248,6 @@ async function syncWorkspace(manual=false) {
     if(manual) taskStatus("error","공동 작업공간 연결 오류",error.message);
   } finally {refreshing=false;}
 }
-byId("login-toggle").onclick=async()=>{
-  if(!editor){byId("login-error").textContent="";byId("login-dialog").showModal();return;}
-  try {await api("/api/logout",{method:"POST"});editor=false;render();}
-  catch(error){taskStatus("error","로그아웃 오류",error.message);}
-};
-byId("login-form").onsubmit=async e=>{
-  e.preventDefault();
-  const password=byId("editor-password");
-  try {
-    await api("/api/login",{method:"POST",data:{email:byId("editor-email").value.trim(),password:password.value}});
-    editor=true;byId("login-dialog").close();render();
-  } catch(error){byId("login-error").textContent=error.message;}
-  finally{password.value="";}
-};
 document.addEventListener("runpod:changed",()=>syncWorkspace(true));
 render();syncWorkspace(true);
 setInterval(()=>{ if (busy) refreshRunpodConnection(); else syncWorkspace(); },4000);

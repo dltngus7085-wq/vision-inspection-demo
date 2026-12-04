@@ -45,6 +45,8 @@ small{font-size:13px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .btn{border:1px solid var(--line);background:white;color:var(--ink);border-radius:8px;padding:8px 13px;font-weight:600}
 .btn:hover{background:#f2f7fa}
+.dataset-download{display:inline-flex;align-items:center;text-decoration:none}
+.dataset-download:focus-visible{outline:3px solid #8fbea5;outline-offset:2px}
 .primary,.primary:hover{background:var(--accent);border-color:var(--accent);color:white}
 .danger{color:var(--danger)}
 .danger:hover{background:#fbeeea}
@@ -1015,6 +1017,7 @@ function render() {
   const product = products.find(item => item.id === currentId) || sortedProducts()[0];
   if(product){currentId=product.id;renderProduct(product);}
   else {
+    if (currentTab === "검사") app.append(inspectionDatasetPanel());
     const empty=panel(currentTab);
     empty.append(element("p","등록된 제품이 없습니다. 제품 관리에서 제품을 등록하면 이 화면에 표시됩니다."),button("제품 관리",()=>openPage("제품 관리")));
     app.append(empty);
@@ -1109,7 +1112,7 @@ async function commitTraining(product) {
   const job = await api(productPath(product,"/train"), {method:"POST",data:{revision:product.revision}});
   const result = await waitForJob(job,"학습");
   applyProduct(result);
-  return product.name + " · v" + result.model.version + " · " + result.model.trainingCount + "장 학습 완료";
+  return product.name + " · v" + result.model.version + " · 학습 완료";
 }
 
 async function rollbackTraining(product, model) {
@@ -1119,7 +1122,8 @@ async function rollbackTraining(product, model) {
 
 function trainingHistoryRows(product) {
   const rows = (product.trainingHistory || []).filter(row => row?.model).map(row => ({
-    ...row, entries:Array.isArray(row.entries) ? row.entries : []
+    ...row, entries:Array.isArray(row.entries) ? row.entries : [],
+    legacy:row.legacy || !Array.isArray(row.entries),
   }));
   if (product.model && !rows.some(row => Number(row.model.version) === Number(product.model.version))) {
     rows.push({model:product.model, entries:[], legacy:true});
@@ -1131,9 +1135,11 @@ function renderTrainingHistory(product) {
   const section = panel("학습 이력");
   const history = trainingHistoryRows(product);
   if (!history.length) {
-    section.append(element("p", "학습이 완료되면 버전과 사용한 이미지 수가 표시됩니다."));
+    section.append(element("p", "학습이 완료되면 버전별 등록 장수가 표시됩니다."));
     return section;
   }
+  let cumulativeCount = 0;
+  const formatCount = count => count === null ? "기록 없음" : count.toLocaleString("ko-KR") + "장";
   const rows = history.map(({model, entries, legacy}, i) => {
     const remove = permittedButton("삭제", () => {
       const restored = history.slice(0,i).at(-1)?.model;
@@ -1149,12 +1155,18 @@ function renderTrainingHistory(product) {
     const date = model.createdAt && Number.isFinite(new Date(model.createdAt).getTime())
       ? new Date(model.createdAt).toLocaleString("ko-KR") : "기록 없음";
     const folders = [...new Set(entries.map(entry => entry.folder?.name).filter(Boolean))].join(", ");
+    const digests = entries.map(entry => entry.digest);
+    const registeredCount = !legacy && digests.every(digest => typeof digest === "string" && /^[0-9a-f]{64}$/i.test(digest))
+      ? new Set(digests.map(digest => digest.toLowerCase())).size : null;
+    cumulativeCount = cumulativeCount === null || registeredCount === null ? null : cumulativeCount + registeredCount;
     return ["v" + model.version + (Number(product.model?.version) === Number(model.version) ? " · 사용 중" : ""),
-      date, legacy ? "기록 없음" : entries.length + "장",
-      Number.isFinite(model.trainingCount) ? model.trainingCount + "장" : "기록 없음",
+      date, formatCount(registeredCount), formatCount(cumulativeCount),
       folders || (legacy ? "상세 학습 이력 없음" : "—"), remove];
   }).reverse();
-  section.append(table(["버전", "학습 완료", "이번 등록", "누적 학습", "폴더", "관리"], rows));
+  section.append(
+    element("p", "한 버전에서 같은 파일을 여러 유형에 등록해도 한 장으로 셉니다. 누적 학습은 해당 버전까지의 등록 장수 합계입니다."),
+    table(["버전", "학습 완료", "이번 등록", "누적 학습", "폴더", "관리"], rows)
+  );
   return section;
 }
 
@@ -1226,8 +1238,7 @@ function renderTraining(product) {
   if (product.requiresRetraining) {
     modelStatus = "학습에 사용한 이미지가 삭제되었습니다. 남은 데이터로 다시 학습하면 검사를 시작할 수 있습니다.";
   } else if (usableModel(product)) {
-    modelStatus = "현재 검사에 적용 중인 버전 v" + product.model.version + " · " + product.model.types.join(", ")
-      + (product.model.trainingCount ? " · 학습 이미지 " + product.model.trainingCount + "장" : "");
+    modelStatus = "현재 검사에 적용 중인 버전 v" + product.model.version + " · " + product.model.types.join(", ");
   }
   if (product.model && !usableModel(product) && !product.requiresRetraining) {
     modelStatus = "이전 실험의 모델 버전 v" + product.model.version + "입니다. 이 작업기에 맞는 모델을 학습하세요.";
@@ -1346,6 +1357,19 @@ async function runInspection(product, files, name) {
   }
 }
 
+function inspectionDatasetPanel() {
+  const section = panel("테스트용 검사 데이터");
+  const filename = "AB_검사용_이미지.zip";
+  section.append(
+    element("p", "기존 검사에 사용한 Dataset A·B 이미지 703장"),
+    element("p", "ZIP을 내려받아 압축을 푼 뒤, RunPod를 연결하고 검사 이미지 업로드에서 AB_test/images 폴더를 선택하세요."),
+    container("actions", element("a", "검사 데이터 다운로드 (ZIP)", {
+      class:"btn dataset-download", href:"./" + encodeURIComponent(filename), download:filename,
+    }))
+  );
+  return section;
+}
+
 function renderInspection(product) {
   const section = panel("검사 이미지 업로드");
   const ready = connected && compute && usableModel(product);
@@ -1360,7 +1384,7 @@ function renderInspection(product) {
     runInspection(product,picker.images(),name.value),"검사 결과를 저장했습니다.","검사") : null,true);
   run.dataset.computeAction = "";
   section.append(container("actions",run));
-  app.append(section);
+  app.append(inspectionDatasetPanel(),section);
 }
 
 function history(product) {
